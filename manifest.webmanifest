@@ -1,0 +1,19 @@
+{
+  "name": "EtherLog · Anesthesia Residency Workspace",
+  "short_name": "EtherLog",
+  "description": "Offline-first clinical learning log, pace tracker, and bedside toolkit.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f7f8",
+  "theme_color": "#f3f7f8",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f7f8">
+  <meta name="app-version" content="1.0.0">
+  <script>
+    (function () {
+      var p = location.pathname;
+      var marker = p.indexOf('/pd');
+      var root = marker >= 0 ? p.slice(0, marker + 1) : (p.slice(0, p.lastIndexOf('/') + 1) || '/');
+      document.write('<base href="' + root + '">');
+    })();
+  </script>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <title>EtherLog · Residency workspace</title>
+</head>
+<body>
+  <div id="app"><div class="boot-screen"><div class="boot-mark">E</div><div class="boot-copy"><strong>EtherLog</strong><span>Preparing your private workspace…</span></div></div></div>
+  <script src="./vendor/qrcode-generator.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
