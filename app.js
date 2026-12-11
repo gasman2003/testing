@@ -1,5 +1,5 @@
-/* EtherLog 1.0.0 · static, offline-first residency workspace */
-const APP_VERSION = '1.0.0';
+/* EtherLog 1.1.0 · static, offline-first residency workspace */
+const APP_VERSION = '1.1.0';
 const SCHEMA_VERSION = 2;
 const DB_NAME = 'etherlog-private-workspace';
 const DB_STORE = 'root';
@@ -183,7 +183,11 @@ function id(prefix = 'EL') {
   return `${prefix}-${token.toUpperCase()}`;
 }
 function safeNumber(value, fallback = 0) { const n = Number(value); return Number.isFinite(n) ? n : fallback; }
-function splitCSVValue(value) { return `"${String(value ?? '').replace(/"/g, '""')}"`; }
+function splitCSVValue(value) {
+  let text=String(value ?? '');
+  if(typeof value==='string' && /^[\t\r ]*[=+\-@]/.test(text)) text=`'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
 function slug(value) { return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase(); }
 function titleCase(value) { return String(value || '').replace(/\b\w/g, (s) => s.toUpperCase()); }
 
@@ -208,11 +212,12 @@ function makeFreshState() {
 let state = makeFreshState();
 let dbPromise = null;
 let storageOk = true;
-let pdStore = { snapshots: [], residents: [], records: [], duplicateCount: 0, warnings: [], sourceNames: [] };
+let pdStore = { snapshots: [], residents: [], records: [], duplicateCount: 0, warnings: [], sourceNames: [], synthetic: false };
 let pendingImport = null;
 let casePhaseDraft = {};
 let activeChecklistId = null;
 let lastFeedbackId = null;
+let printReportPreviousTitle = null;
 let installPromptEvent = null;
 let swRegistration = null;
 let swWaiting = false;
@@ -1039,8 +1044,8 @@ function renderBackupPage() {
     <div class="backup-action-grid">
       <article class="backup-action-card"><span class="academic-card-icon" style="--accent:var(--teal);--accent-soft:var(--teal-soft)">${icon('download',17)}</span><h3>Full JSON snapshot</h3><p>Includes resident settings, all de-identified entries, assessments, milestones, duty shifts, and academics.</p><button class="primary-btn" style="align-self:start" type="button" data-action="export-json">${icon('download',15)} Export .json</button></article>
       <article class="backup-action-card"><span class="academic-card-icon" style="--accent:var(--cyan);--accent-soft:var(--cyan-soft)">${icon('upload',17)}</span><h3>Restore / merge JSON</h3><p>Import one <code>.json</code> snapshot. Choose full restore or deduplicated merge by resident code + entry ID. Schema v1 is migrated in the browser.</p><label class="secondary-btn" style="align-self:start;cursor:pointer" for="restore-json">${icon('upload',15)} Choose backup<input id="restore-json" type="file" accept=".json,application/json" style="display:none"></label></article>
-      <article class="backup-action-card"><span class="academic-card-icon" style="--accent:var(--violet);--accent-soft:var(--violet-soft)">${icon('file',17)}</span><h3>CSV summary</h3><p>Portable spreadsheet export of clinical log rows, credited minimum lines, academic entries, and shifts.</p><button class="quiet-btn" style="align-self:start" type="button" data-action="export-csv">${icon('download',15)} Export CSV</button></article>
-      <article class="backup-action-card"><span class="academic-card-icon" style="--accent:var(--amber);--accent-soft:var(--amber-soft)">${icon('file',17)}</span><h3>Printable portfolio summary</h3><p>Creates a browser print view you can save as PDF. Review for sensitive notes before sharing.</p><button class="quiet-btn" style="align-self:start" type="button" data-action="print-summary">${icon('file',15)} Open print dialog</button></article>
+      <article class="backup-action-card"><span class="academic-card-icon" style="--accent:var(--violet);--accent-soft:var(--violet-soft)">${icon('file',17)}</span><h3>Portfolio CSV</h3><p>Spreadsheet-ready rows for clinical entries, case-line credits, duty shifts, assessments, and academic activity. Open in Excel.</p><button class="quiet-btn" style="align-self:start" type="button" data-action="export-csv">${icon('download',15)} Export CSV</button></article>
+      <article class="backup-action-card"><span class="academic-card-icon" style="--accent:var(--amber);--accent-soft:var(--amber-soft)">${icon('file',17)}</span><h3>Portfolio PDF</h3><p>Creates a dedicated local report preview with pace, milestone, duty, and recent-activity summaries. Choose Print / Save as PDF.</p><button class="quiet-btn" style="align-self:start" type="button" data-action="print-summary">${icon('file',15)} Generate PDF report</button></article>
     </div>
     <div class="section-title"><div><h2>Resident profile & program targets</h2><p>Local alias, training dates, hospital site, and editable case-line targets.</p></div><button class="quiet-btn" type="button" data-action="open-profile">${icon('edit',14)} Edit profile</button></div>
     <div class="card"><div class="grid grid-3"><div><span class="card-subtitle">Alias</span><strong style="display:block;margin-top:4px">${escapeHTML(state.resident.alias)}</strong></div><div><span class="card-subtitle">Training level</span><strong style="display:block;margin-top:4px">${escapeHTML(state.resident.level)}</strong></div><div><span class="card-subtitle">Default HMC site</span><strong style="display:block;margin-top:4px">${escapeHTML(state.resident.defaultSite)}</strong></div><div><span class="card-subtitle">Program start</span><strong style="display:block;margin-top:4px">${dateLabel(state.resident.programStart, {year:true})}</strong></div><div><span class="card-subtitle">Expected graduation</span><strong style="display:block;margin-top:4px">${dateLabel(state.resident.graduationDate, {year:true})}</strong></div><div><span class="card-subtitle">Sample data</span><strong style="display:block;margin-top:4px">${state.settings.sampleData ? 'On · synthetic records marked' : 'Off'}</strong></div></div><div class="form-actions" style="margin-top:15px"><span class="card-subtitle">Starter targets are not accreditation determinations.</span><button class="secondary-btn" type="button" data-action="open-targets">${icon('edit',14)} Edit 16 targets</button></div></div>
@@ -1055,7 +1060,7 @@ function renderPDPage() {
       ${dropzone}<div class="grid grid-3" style="margin-top:15px"><div class="card"><span class="badge teal">No server</span><h3 class="card-title" style="margin-top:10px">Merge in memory</h3><p class="card-subtitle">Uploaded JSON is not copied to IndexedDB or sent to an API.</p></div><div class="card"><span class="badge violet">CCC-ready</span><h3 class="card-title" style="margin-top:10px">Heatmap + duty alerts</h3><p class="card-subtitle">Review case-line coverage, snapshot staleness, and rolling duty-hour flags.</p></div><div class="card"><span class="badge amber">Synthetic cohort</span><h3 class="card-title" style="margin-top:10px">Test immediately</h3><p class="card-subtitle">Sample data uses fictional resident codes and includes duplicate snapshots.</p></div></div>
       <div class="rule-note" style="margin-top:15px">${icon('shield',15)}<p><strong>Program privacy boundary:</strong> this view is a local dashboard, not an access-control system. Use only with de-identified snapshots and institution-approved devices. Do not publish CCC exports or resident data.</p></div>`;
   }
-  const residents = pdStore.residents;
+  const residents = [...pdStore.residents].sort(sortResidentsByLevel);
   const totalRecords = pdStore.records.length;
   const staleCount = residents.filter((r) => daysBetween(r.lastSnapshotAt) >= 30).length;
   let cohortOnPace = 0; let cohortLines = 0; let coverageSum = 0;
@@ -1093,7 +1098,7 @@ function renderPDPage() {
     return [...latest.values()].filter((row) => row.gap).map((row) => ({ resident, row }));
   });
   const warningBlock = pdStore.warnings.length ? `<div class="duty-alert"><span>${icon('alert',16)}</span><p><strong>Import notes</strong>${pdStore.warnings.map(escapeHTML).join(' · ')}</p></div>` : '';
-  return `${pageHeader('Program Director dashboard', 'Merged cohort snapshots · in-memory only · exported CCC summaries stay on this device.', `<button class="quiet-btn" type="button" data-action="clear-cohort">${icon('x',14)} Clear cohort</button><button class="secondary-btn" type="button" data-action="export-cohort">${icon('download',14)} Cohort CSV</button><button class="primary-btn" type="button" data-action="export-ccc">${icon('file',14)} CCC report CSV</button>`)}
+  return `${pageHeader('Program Director dashboard', 'Merged cohort snapshots · in-memory only · download reports before closing this tab.', `<button class="quiet-btn" type="button" data-action="clear-cohort">${icon('x',14)} Clear cohort</button><button class="secondary-btn" type="button" data-action="export-cohort">${icon('download',14)} Cohort CSV</button><button class="secondary-btn" type="button" data-action="export-ccc">${icon('file',14)} CCC CSV</button><button class="secondary-btn" type="button" data-action="export-pd-workbook">${icon('file',14)} Excel workbook</button><button class="primary-btn" type="button" data-action="export-pd-pdf">${icon('file',14)} PDF report</button>`)}
     ${dropzone}${warningBlock}
     <div class="pd-kpis"><div class="pd-kpi"><strong>${pdStore.sourceNames.length}</strong><span>snapshot files loaded</span></div><div class="pd-kpi"><strong>${residents.length}</strong><span>unique residents</span></div><div class="pd-kpi"><strong>${totalRecords}</strong><span>deduplicated rows</span></div><div class="pd-kpi"><strong>${pdStore.duplicateCount}</strong><span>duplicates collapsed · ${staleCount} stale ≥30d</span></div></div>
     <section class="card" style="margin-bottom:15px"><div class="card-head"><div><h3 class="card-title">Cohort pace ring</h3><p class="card-subtitle">Lines at or above the resident-specific point-in-time pace · not a competence score.</p></div><span class="badge teal">${cohortLines} resident-lines</span></div><div class="pace-summary"><div class="pace-donut"><svg width="112" height="112" viewBox="0 0 112 112"><circle class="track" cx="56" cy="56" r="38" fill="none" stroke-width="8"/><circle class="arc" cx="56" cy="56" r="38" fill="none" stroke-width="8" stroke-dasharray="${cohortCircumference.toFixed(1)}" stroke-dashoffset="${cohortOffset.toFixed(1)}"/></svg><div class="pace-donut-copy"><strong>${cohortLines?Math.round(cohortOnPace/cohortLines*100):0}%</strong><span>on pace</span></div></div><div class="pace-legend"><div class="pace-legend-row"><span>On-pace line count</span><strong>${cohortOnPace} / ${cohortLines}</strong></div><div class="pace-legend-row"><span>Mean target coverage</span><strong>${cohortCoverage}%</strong></div><div class="pace-legend-row"><span>Unique residents</span><strong>${residents.length}</strong></div></div></div></section>
@@ -1112,7 +1117,7 @@ function renderFeedbackPage() {
   const rot = params.get('rot') || 'GEN';
   const rotationNames = { OB: 'Obstetric anesthesia', PEDS: 'Pediatric anesthesia', OR: 'General OR', ICU: 'Critical care', REG: 'Regional & acute pain', GEN: 'Clinical rotation' };
   const rotation = rotationNames[rot] || rot;
-  return `<div class="feedback-shell"><main class="feedback-card"><div class="feedback-brand"><span class="brand-mark">E</span><div class="brand-name"><strong>EtherLog</strong><span>Consultant micro-evaluation</span></div><button class="icon-btn" style="margin-left:auto" type="button" data-action="toggle-theme" aria-label="Switch theme">${state.settings.theme === 'dark' ? icon('theme',16) : icon('moon',16)}</button></div><h1>Quick clinical feedback</h1><p class="feedback-intro">A brief formative evaluation for a de-identified resident code. Do not include patient identifiers or confidential clinical details. This form saves only on this device.</p><div class="grid grid-2" style="margin-bottom:16px"><div class="detail-stat"><strong>${escapeHTML(rid)}</strong><span>Resident code</span></div><div class="detail-stat"><strong>${escapeHTML(rotation)}</strong><span>Rotation</span></div></div><form id="feedback-form" data-form="feedback" data-resident="${escapeHTML(rid)}" data-rotation="${escapeHTML(rotation)}"><div class="form-grid"><div class="form-field full"><label>Entrustability (1–5)</label><div class="entrust-scale">${[[1,'Observe'],[2,'Direct'],[3,'Indirect'],[4,'Entrusted'],[5,'Supervise']].map(([n,label]) => `<label class="entrust-option"><input type="radio" name="entrustability" value="${n}" ${n === 3 ? 'checked' : ''} required><span>${n}<small>${label}</small></span></label>`).join('')}</div><small>Use the program’s Milestones framework and local evaluation policy.</small></div>${selectField('Competency / focus','focus',COMPETENCIES.map((c)=>[c.key,`${c.key} · ${c.name}`]),'PC',{full:true})}${field('Consultant initials','consultantInitials','','text',{required:true,placeholder:'Initials only · no secret PIN'})}<div class="form-field"><label for="feedback-date">Date</label><input id="feedback-date" name="date" type="date" value="${localDate()}" required></div><div class="form-field full"><label for="feedback-text">Voice or text feedback</label><textarea id="feedback-text" name="feedbackText" placeholder="Brief strengths, next step, and follow-up. No patient identifiers."></textarea><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="quiet-btn" type="button" data-action="record-voice-feedback">${icon('mic',14)} Record voice note</button><small>Records up to 20 seconds on this device; no speech-recognition service is used.</small><input type="hidden" name="voiceData" value=""><input type="hidden" name="voiceMimeType" value=""><span id="voice-record-status" class="card-subtitle">Optional audio note · saved inside your feedback JSON</span><audio id="voice-preview" controls style="display:none;width:100%;margin-top:8px"></audio></div></div><div class="form-field full"><div class="form-notice">${icon('shield',14)} Client-only limitation: no account or server validates PINs. Enter initials only; never enter a secret PIN. After saving, export a feedback JSON (including any attached local audio note) and share it with the resident for import.</div></div></div><div class="form-actions"><span class="card-subtitle">Local storage · no network submission</span><div class="form-actions-right"><button class="primary-btn" type="submit">${icon('check',15)} Save feedback</button></div></div></form><div id="feedback-success"></div><p class="feedback-footer">EtherLog v${APP_VERSION} · formative learning record · not a patient record or formal institutional evaluation service.</p></main><div class="toast-stack" id="toast-stack" aria-live="polite"></div></div>`;
+  return `<div class="feedback-shell"><main class="feedback-card"><div class="feedback-brand"><span class="brand-mark">E</span><div class="brand-name"><strong>EtherLog</strong><span>Consultant micro-evaluation</span></div><button class="icon-btn" style="margin-left:auto" type="button" data-action="toggle-theme" aria-label="Switch theme">${state.settings.theme === 'dark' ? icon('theme',16) : icon('moon',16)}</button></div><h1>Quick clinical feedback</h1><p class="feedback-intro">A brief formative evaluation for a de-identified resident code. Do not include patient identifiers or confidential clinical details. This form saves only on this device.</p><div class="grid grid-2" style="margin-bottom:16px"><div class="detail-stat"><strong>${escapeHTML(rid)}</strong><span>Resident code</span></div><div class="detail-stat"><strong>${escapeHTML(rotation)}</strong><span>Rotation</span></div></div><form id="feedback-form" data-form="feedback" data-resident="${escapeHTML(rid)}" data-rotation="${escapeHTML(rotation)}"><div class="form-grid"><div class="form-field full"><label>Entrustability (1–5)</label><div class="entrust-scale">${[[1,'Observe'],[2,'Direct'],[3,'Indirect'],[4,'Entrusted'],[5,'Supervise']].map(([n,label]) => `<label class="entrust-option"><input type="radio" name="entrustability" value="${n}" ${n === 3 ? 'checked' : ''} required><span>${n}<small>${label}</small></span></label>`).join('')}</div><small>Use the program’s Milestones framework and local evaluation policy.</small></div>${selectField('Competency / focus','focus',COMPETENCIES.map((c)=>[c.key,`${c.key} · ${c.name}`]),'PC',{full:true})}${field('Consultant initials','consultantInitials','','text',{required:true,placeholder:'Initials only · no secret PIN'})}<div class="form-field"><label for="feedback-date">Date</label><input id="feedback-date" name="date" type="date" value="${localDate()}" required></div><div class="form-field full"><label for="feedback-text">Voice or text feedback</label><textarea id="feedback-text" name="feedbackText" placeholder="Brief strengths, next step, and follow-up. No patient identifiers."></textarea><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="quiet-btn" type="button" data-action="record-voice-feedback">${icon('mic',14)} Record voice note</button><small>Records up to 20 seconds on this device; no speech-recognition service is used.</small><input type="hidden" name="voiceData" value=""><input type="hidden" name="voiceMimeType" value=""><span id="voice-record-status" class="card-subtitle">Optional audio note · saved inside your feedback JSON</span><audio id="voice-preview" controls style="display:none;width:100%;margin-top:8px"></audio></div></div><div class="form-field full"><div class="form-notice">${icon('shield',14)} Client-only limitation: no account or server verifies supervisor identity or signature. This records typed initials, not a verified electronic signature. After saving, export a feedback JSON (including any attached local audio note) and share it with the resident for import.</div></div></div><div class="form-actions"><span class="card-subtitle">Local storage · no network submission</span><div class="form-actions-right"><button class="primary-btn" type="submit">${icon('check',15)} Save feedback</button></div></div></form><div id="feedback-success"></div><p class="feedback-footer">EtherLog v${APP_VERSION} · formative learning record · not a patient record or formal institutional evaluation service.</p></main><div class="toast-stack" id="toast-stack" aria-live="polite"></div></div>`;
 }
 
 function textareaField(label, name, value = '', options = {}) {
@@ -1187,7 +1192,7 @@ function openQRModal() {
   const link = `${location.origin}${APP_BASE}?${params.toString()}`;
   let qr = '';
   try { qr = renderQRSVG(link); } catch (error) { qr = `<div style="width:150px;height:150px;display:grid;place-items:center;color:#b23;text-align:center;font-size:10px">Link too long for the compact offline QR encoder.<br>Copy the link instead.</div>`; }
-  const body = `<div class="qr-layout"><div class="qr-frame">${qr}</div><div class="qr-copy"><span class="badge violet">Consultant device form</span><h3 style="margin:10px 0 5px;font-size:14px">Scan or open the link</h3><p class="card-subtitle">The QR contains only the app URL, pseudonymous resident code, and generic rotation. The feedback is stored on the consultant's device; there is no server transfer.</p><div class="form-field" style="margin-top:12px"><label for="eval-link">Shareable link</label><input id="eval-link" class="form-control" readonly value="${escapeHTML(link)}"></div><div class="chip-row" style="margin-top:10px"><button class="secondary-btn" type="button" data-action="copy-eval-link">${icon('copy',14)} Copy link</button><a class="quiet-btn" href="${escapeHTML(link)}" target="_blank" rel="noopener">${icon('arrow',14)} Open form</a></div></div></div><div class="form-notice" style="margin-top:15px">${icon('alert',14)} Client-only limitation: initials are used; PIN validation is not implemented. After completion, the consultant exports a JSON feedback file for the resident to import. Do not use this as a substitute for required institutional evaluation systems.</div>`;
+  const body = `<div class="qr-layout"><div class="qr-frame">${qr}</div><div class="qr-copy"><span class="badge violet">Consultant device form</span><h3 style="margin:10px 0 5px;font-size:14px">Scan or open the link</h3><p class="card-subtitle">The QR contains only the app URL, pseudonymous resident code, and generic rotation. The feedback is stored on the consultant's device; there is no server transfer.</p><div class="form-field" style="margin-top:12px"><label for="eval-link">Shareable link</label><input id="eval-link" class="form-control" readonly value="${escapeHTML(link)}"></div><div class="chip-row" style="margin-top:10px"><button class="secondary-btn" type="button" data-action="copy-eval-link">${icon('copy',14)} Copy link</button><a class="quiet-btn" href="${escapeHTML(link)}" target="_blank" rel="noopener">${icon('arrow',14)} Open form</a></div></div></div><div class="form-notice" style="margin-top:15px">${icon('alert',14)} Client-only limitation: this QR does not authenticate a supervisor or capture a verified signature; it collects typed initials only. After completion, the consultant exports a JSON feedback file for the resident to import. Do not use this as a substitute for required institutional evaluation systems.</div>`;
   openModal(modalShell('Consultant micro-evaluation', 'Device-local feedback · no upload or account required', body), 'wide');
 }
 
@@ -1365,7 +1370,7 @@ function normalizeSnapshot(raw, fallbackId = 'Unknown') {
     lastSnapshotAt: data.lastSnapshotAt || data.exportedAt || null
   };
 }
-function rebuildPDStore(snapshots, warnings = []) {
+function rebuildPDStore(snapshots, warnings = [], synthetic = false) {
   const rowMap = new Map(); const residentMap = new Map();
   let rawRows = 0;
   for (const snap of snapshots) {
@@ -1384,7 +1389,7 @@ function rebuildPDStore(snapshots, warnings = []) {
       }
     }
   }
-  pdStore = { snapshots, residents:[...residentMap.values()].sort((a,b)=>a.residentId.localeCompare(b.residentId)), records:[...rowMap.values()], duplicateCount:Math.max(0,rawRows-rowMap.size), warnings, sourceNames:snapshots.map((s)=>s.name) };
+  pdStore = { snapshots, residents:[...residentMap.values()].sort((a,b)=>a.residentId.localeCompare(b.residentId)), records:[...rowMap.values()], duplicateCount:Math.max(0,rawRows-rowMap.size), warnings, sourceNames:snapshots.map((s)=>s.name), synthetic:Boolean(synthetic) };
 }
 async function loadPDCohort(files) {
   const snapshots=[]; const warnings=[];
@@ -1405,7 +1410,7 @@ async function loadSampleCohort() {
   const snapshots=sampleCohortSnapshots();
   // Round-trip through JSON strings to exercise the same parser shape as multi-file import.
   const parsed=snapshots.map((x)=>({name:x.name,payload:normalizeSnapshot(JSON.parse(JSON.stringify(x.payload)),x.name)}));
-  rebuildPDStore(parsed,[]);
+  rebuildPDStore(parsed,[],true);
   renderApp();
   toast(`Sample cohort loaded: ${pdStore.residents.length} residents · ${pdStore.duplicateCount} duplicate rows collapsed.`);
 }
@@ -1578,6 +1583,19 @@ function makeExportPayload(exportTime = isoNow()) {
   };
 }
 function safeFilenameCode(value) { return String(value || 'Resident').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,24) || 'Resident'; }
+function academicYearTag(date = new Date()) {
+  const year=date.getFullYear();
+  const start=date.getMonth()>=6 ? year : year-1;
+  return `AY${start}-${String((start+1)%100).padStart(2,'0')}`;
+}
+function residentReportFilename(kind, extension) {
+  const level=safeFilenameCode(state.resident.level || 'CA');
+  const resident=safeFilenameCode(getResidentId());
+  return `EtherLog_${level}_${resident}_${kind}_${academicYearTag()}_${localDate()}.${extension}`;
+}
+function pdReportFilename(kind, extension) {
+  return `EtherLog_PD_${kind}_${academicYearTag()}_${localDate()}.${extension}`;
+}
 function downloadBlob(blob, filename) {
   const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; a.style.display='none'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
@@ -1605,10 +1623,64 @@ function recordsToCSV() {
   return rows.map((row)=>row.map(splitCSVValue).join(',')).join('\r\n');
 }
 function exportCSV() {
-  downloadBlob(new Blob([recordsToCSV()],{type:'text/csv;charset=utf-8'}),snapshotFilename('csv'));
-  toast('CSV summary downloaded. Review before sharing.');
+  downloadBlob(new Blob(['\uFEFF',recordsToCSV()],{type:'text/csv;charset=utf-8'}),residentReportFilename('Portfolio','csv'));
+  toast('Resident portfolio CSV downloaded. Review before sharing.');
 }
-function exportPrintSummary() { window.print(); }
+function exportPrintSummary() { showResidentPrintReport(); }
+function reportTableHTML(headers, rows, className = '') {
+  const tableClass=`report-table ${className}`.trim();
+  const head=`<thead><tr>${headers.map((cell)=>`<th>${escapeHTML(cell)}</th>`).join('')}</tr></thead>`;
+  const body=rows.length ? rows.map((row)=>`<tr>${row.map((cell)=>`<td>${escapeHTML(cell === null || cell === undefined || cell === '' ? '—' : cell)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}">No records available in this snapshot.</td></tr>`;
+  return `<div class="report-table-wrap"><table class="${tableClass}">${head}<tbody>${body}</tbody></table></div>`;
+}
+function reportMetricHTML(label, value) { return `<div class="report-metric"><span>${escapeHTML(label)}</span><strong>${escapeHTML(value)}</strong></div>`; }
+function showLocalReportPreview(filename, contentHTML) {
+  let root=document.getElementById('local-report-preview');
+  if(!root){root=document.createElement('div');root.id='local-report-preview';document.body.appendChild(root);}
+  if(!document.body.classList.contains('showing-local-report')) printReportPreviousTitle=document.title;
+  root.innerHTML=`<div class="local-report-toolbar"><div><strong>PDF report preview</strong><span>${escapeHTML(filename)} · use Print / Save as PDF</span></div><div class="local-report-toolbar-actions"><button class="secondary-btn" type="button" data-action="print-local-report">${icon('file',14)} Print / Save as PDF</button><button class="quiet-btn" type="button" data-action="close-local-report">Close preview</button></div></div><article class="report-document">${contentHTML}</article>`;
+  document.body.classList.add('showing-local-report');
+  document.title=filename.replace(/\.pdf$/i,'');
+  root.scrollTop=0;
+}
+function closeLocalReportPreview() {
+  document.body.classList.remove('showing-local-report');
+  const root=document.getElementById('local-report-preview');
+  if(root) root.innerHTML='';
+  if(printReportPreviousTitle!==null){document.title=printReportPreviousTitle;printReportPreviousTitle=null;}
+}
+function printLocalReport() { window.print(); }
+function showResidentPrintReport() {
+  const counts=getEntryCounts();
+  const pace=getPaceSummary();
+  const duty=calculateDutyMetrics(state.dutyShifts);
+  const snapshot=makeExportPayload(isoNow());
+  const paceRows=pace.lineData.map((line)=>[line.code,line.label,line.count,line.target,`${Math.round(line.pct)}%`,line.status==='good'?'At pace':line.status==='watch'?'Near pace':'Review']);
+  const latestMilestones=latestBy(state.milestones,'competency');
+  const milestoneRows=COMPETENCIES.filter((c)=>latestMilestones[c.key]).map((c)=>{const row=latestMilestones[c.key];return[c.key,c.short,row.level || '—',row.date || '',row.evidence || '',row.gap || ''];});
+  const recentRecords=[
+    ...state.entries.map((row)=>({...row,reportType:row.type==='case'?'Clinical case':titleCase(row.type || 'Clinical entry')})),
+    ...state.dutyShifts.map((row)=>({...row,reportType:'Duty shift'})),
+    ...state.milestones.map((row)=>({...row,reportType:'Milestone'})),
+    ...state.evaluations.map((row)=>({...row,reportType:'Evaluation'})),
+    ...state.academics.map((row)=>({...row,reportType:`Academic · ${row.kind || 'entry'}`}))
+  ].sort((a,b)=>new Date(b.updatedAt || b.createdAt || b.date || 0)-new Date(a.updatedAt || a.createdAt || a.date || 0)).slice(0,25);
+  const activityRows=recentRecords.map((row)=>[row.date || row.createdAt?.slice(0,10) || '',row.reportType,row.rotation || '',row.procedure || row.title || row.checklistTitle || row.kind || row.topic || row.rotationName || '',row.site || '']);
+  const profileRows=[
+    ['Resident code',state.resident.residentId || '—'],['Training level',state.resident.level || '—'],
+    ['Program dates',`${state.resident.programStart || '—'} to ${state.resident.graduationDate || '—'}`],
+    ['Export date',localDate()],['Schema version',`v${SCHEMA_VERSION}`]
+  ];
+  const content=`<header class="report-cover"><div class="report-kicker">ETHERLOG · RESIDENT PORTFOLIO</div><h1>Learning portfolio summary</h1><p class="report-subtitle">${escapeHTML(state.resident.level || 'Training level not set')} · ${escapeHTML(state.resident.residentId || 'Resident code not set')} · ${escapeHTML(academicYearTag())}</p><p class="report-confidential">PRIVATE EDUCATIONAL RECORD · Store only in an approved private location.</p></header>
+    <section class="report-section"><h2>Profile & activity summary</h2>${reportTableHTML(['Field','Value'],profileRows,'profile-table')}<div class="report-metrics">${reportMetricHTML('Clinical cases',counts.cases)}${reportMetricHTML('Care / rotation logs',counts.care)}${reportMetricHTML('Duty shifts',state.dutyShifts.length)}${reportMetricHTML('Milestones',state.milestones.length)}${reportMetricHTML('Evaluations',state.evaluations.length)}${reportMetricHTML('Academic entries',state.academics.length)}</div></section>
+    <section class="report-section report-page-break"><h2>Case-line progress</h2><p class="report-note">Counts are portfolio tracking aids—not proof of competence or an official accreditation determination.</p>${reportTableHTML(['Code','Tracked line','Count','Target','Target coverage','Pace screen'],paceRows,'compact')}</section>
+    <section class="report-section report-page-break"><h2>Latest formative milestone notes</h2><p class="report-note">For CCC / ILP discussion. Empty sections do not imply lack of competence.</p>${reportTableHTML(['Competency','Domain','Level','Date','Evidence / observation','Next step / gap'],milestoneRows,'wrap')}</section>
+    <section class="report-section report-page-break"><h2>Duty-hour snapshot</h2><p class="report-note">Screening aid only. Verify all calculations, applicable policy, and source schedule.</p>${reportTableHTML(['4-week average','Days off / 28','Calls / 28','Short-rest flags','>28-hour shifts','Screen'],[[`${Math.round(duty.average*10)/10} h/week`,duty.daysOff,duty.calls,duty.shortRests,duty.overCap,duty.status.toUpperCase()]],'compact')}</section>
+    <section class="report-section report-page-break"><h2>Recent portfolio activity</h2><p class="report-note">Most recent ${activityRows.length} records shown. The JSON backup remains the complete, restorable snapshot.</p>${reportTableHTML(['Date','Type','Rotation / service','Learning record','Site'],activityRows,'wrap')}</section>
+    <footer class="report-footer">EtherLog v${APP_VERSION} · Exported ${escapeHTML(snapshot.exportedAt)} · No patient identifiers should be entered or included.</footer>`;
+  const filename=residentReportFilename('Portfolio','pdf');
+  showLocalReportPreview(filename,content);
+}
 function openImportChoice(payload, filename) {
   pendingImport={payload,filename};
   const info=`${payload.resident?.residentId || 'Unknown resident'} · ${payload.entries.length} clinical entries · ${payload.dutyShifts.length} shifts · schema v${payload.schemaVersion}`;
@@ -1692,29 +1764,159 @@ function downloadFeedback(entryId) {
   downloadBlob(new Blob([JSON.stringify(makeFeedbackPayload(row),null,2)],{type:'application/json'}),`EtherLog_feedback_${safeFilenameCode(row.residentId)}_${row.date || localDate()}.json`);
 }
 function downloadLastFeedback() { if(lastFeedbackId) downloadFeedback(lastFeedbackId); }
+function residentTrainingFraction(resident) {
+  const start=new Date(`${resident.programStart || state.resident.programStart || '2024-07-01'}T00:00:00`);
+  const end=new Date(`${resident.graduationDate || state.resident.graduationDate || '2027-06-30'}T23:59:59`);
+  if(Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end<=start) return getTrainingFraction();
+  return clamp((Date.now()-start.getTime())/(end.getTime()-start.getTime()),0.04,0.98);
+}
+function sortResidentsByLevel(a,b) {
+  const levelA=String(a.level || ''); const levelB=String(b.level || '');
+  const numberA=Number(levelA.match(/\d+/)?.[0] || 999); const numberB=Number(levelB.match(/\d+/)?.[0] || 999);
+  return numberA-numberB || levelA.localeCompare(levelB) || String(a.residentId).localeCompare(String(b.residentId));
+}
+function latestMap(rows,keyFn) {
+  const out=new Map();
+  for(const row of rows){const key=keyFn(row);if(!key)continue;const previous=out.get(key);const time=new Date(row.updatedAt || row.createdAt || row.date || 0).getTime() || 0;const prevTime=previous ? (new Date(previous.updatedAt || previous.createdAt || previous.date || 0).getTime() || 0) : -1;if(!previous || time>prevTime)out.set(key,row);}
+  return out;
+}
+function dutyAlertLabels(metrics) {
+  const labels=[];
+  if(metrics.average>=75) labels.push(metrics.average>80?'>80 h/week':'75+ h/week');
+  if(metrics.daysOff<4) labels.push('<4 days off');
+  if(metrics.shortRests) labels.push(`${metrics.shortRests} short rest(s)`);
+  if(metrics.overCap) labels.push(`${metrics.overCap} shift(s) >28 h`);
+  if(metrics.calls>10) labels.push('>10 calls / 28d');
+  return labels.length ? labels.join('; ') : 'No threshold flags detected';
+}
+function buildPDReportModels() {
+  const grouped=new Map();
+  for(const row of pdStore.records){if(!grouped.has(row.residentId))grouped.set(row.residentId,[]);grouped.get(row.residentId).push(row);}
+  return [...pdStore.residents].sort(sortResidentsByLevel).map((resident)=>{
+    const records=grouped.get(resident.residentId) || [];
+    const entries=records.filter((row)=>row.collection==='entries');
+    const shifts=records.filter((row)=>row.collection==='dutyShifts');
+    const milestones=records.filter((row)=>row.collection==='milestones');
+    const evaluations=records.filter((row)=>row.collection==='evaluations');
+    const counts=computeMinimumCounts(entries);
+    const fraction=residentTrainingFraction(resident);
+    const lines=MINIMUMS.map((line)=>{const target=getTarget(line.key);const count=counts[line.key]||0;return{...line,count,target,remaining:Math.max(0,target-count),coverage:target?Math.min(1,count/target):0,status:paceLineStatus(count,target,fraction)};});
+    const duty=calculateDutyMetrics(shifts);
+    return {resident,records,entries,shifts,milestones,evaluations,counts,fraction,lines,duty,dutyAlerts:dutyAlertLabels(duty),snapshotAge:daysBetween(resident.lastSnapshotAt),latestMilestones:latestMap(milestones,(row)=>row.competency),latestEvaluations:latestMap(evaluations,(row)=>row.competency || row.focus)};
+  });
+}
+function buildPDReportSummary(models) {
+  const totalLines=models.length*MINIMUMS.length;
+  const onPace=models.reduce((sum,model)=>sum+model.lines.filter((line)=>line.count>=line.target*model.fraction).length,0);
+  const coverage=models.reduce((sum,model)=>sum+model.lines.reduce((n,line)=>n+line.coverage,0),0);
+  return {totalLines,onPace,coveragePercent:totalLines?Math.round(coverage/totalLines*100):0,dutyAlerts:models.filter((model)=>model.duty.status!=='good' || model.dutyAlerts!=='No threshold flags detected').length,staleSnapshots:models.filter((model)=>model.snapshotAge!==null && model.snapshotAge>=30).length};
+}
+function downloadPDCSV(rows,kind) {
+  const csv='\uFEFF'+rows.map((row)=>row.map(splitCSVValue).join(',')).join('\r\n');
+  downloadBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),pdReportFilename(kind,'csv'));
+}
 function exportCohortCSV(ccc = false) {
   if(!pdStore.residents.length){toast('Load or drop a cohort first.',true);return;}
-  const rows=[];
+  const models=buildPDReportModels();
   if(ccc){
-    rows.push(['residentId','alias','level','categoryKey','category','count','target','remaining','coveragePercent','paceStatus','lastSnapshotAt','duty4WeekAverageHours','dutyDaysOff','dutyAlert','gapSummary']);
-    for(const resident of pdStore.residents){
-      const items=pdStore.records.filter((r)=>r.residentId===resident.residentId && r.collection==='entries');
-      const counts=computeMinimumCounts(items);
-      const shifts=pdStore.records.filter((r)=>r.residentId===resident.residentId && r.collection==='dutyShifts');
-      const duty=calculateDutyMetrics(shifts);
-      for(const line of MINIMUMS){const target=getTarget(line.key);const count=counts[line.key]||0;const status=paceLineStatus(count,target);rows.push([resident.residentId,resident.alias || '',resident.level || '',line.key,line.label,count,target,Math.max(0,target-count),target?Math.round(count/target*100):0,status,resident.lastSnapshotAt || '',Math.round(duty.average*10)/10,duty.daysOff,(duty.average>=75||duty.daysOff<4||duty.shortRests||duty.overCap)?'Review':'','']);}
-      const latestMilestones=new Map();
-      for(const row of pdStore.records.filter((r)=>r.residentId===resident.residentId && r.collection==='milestones')){if(!latestMilestones.has(row.competency)||new Date(row.updatedAt||0)>new Date(latestMilestones.get(row.competency).updatedAt||0))latestMilestones.set(row.competency,row);}
-      for(const [competency,row] of latestMilestones){const level=safeNumber(row.level);rows.push([resident.residentId,resident.alias||'',resident.level||'',`MILESTONE-${competency}`,`${competency} · Milestones 2.0`,level,5,Math.max(0,5-level),Math.round(level/5*100),'Formative',resident.lastSnapshotAt||'',Math.round(duty.average*10)/10,duty.daysOff,(duty.average>=75||duty.daysOff<4||duty.shortRests||duty.overCap)?'Review':'',row.gap||row.evidence||'']);}
+    const rows=[['residentId','trainingLevel','categoryKey','category','count','target','remaining','targetCoveragePercent','paceStatus','expectedPaceFraction','lastSnapshotAt','duty4WeekAverageHours','dutyDaysOff','dutyCalls','dutyAlert','competency','milestoneLevel','milestoneDate','gapOrEvidence']];
+    for(const model of models){
+      for(const line of model.lines){rows.push([model.resident.residentId,model.resident.level || '',line.key,line.label,line.count,line.target,line.remaining,Math.round(line.coverage*100),line.status,Math.round(model.fraction*100),model.resident.lastSnapshotAt || '',Math.round(model.duty.average*10)/10,model.duty.daysOff,model.duty.calls,model.dutyAlerts,'','','','']);}
+      for(const [competency,row] of model.latestMilestones){rows.push([model.resident.residentId,model.resident.level || '',`MILESTONE-${competency}`,`${competency} · Milestones 2.0`,safeNumber(row.level),5,Math.max(0,5-safeNumber(row.level)),Math.round(safeNumber(row.level)/5*100),'Formative','',model.resident.lastSnapshotAt || '',Math.round(model.duty.average*10)/10,model.duty.daysOff,model.duty.calls,model.dutyAlerts,competency,row.level || '',row.date || '',row.gap || row.evidence || '']);}
     }
-    downloadBlob(new Blob([rows.map((r)=>r.map(splitCSVValue).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),`EtherLog_CCC_${localDate()}.csv`);
-    toast('CCC gap summary CSV downloaded. Verify confidentiality before sharing.');
+    downloadPDCSV(rows,'CCC');
+    toast('CCC / ILP report CSV downloaded. Verify confidentiality before sharing.');
     return;
   }
-  rows.push(['residentId','alias','level','lastSnapshotAt','uniqueRecords','duty4WeekAverageHours','daysOff','calls','minimumsOnPace','minimumsTracked']);
-  for(const resident of pdStore.residents){const items=pdStore.records.filter((r)=>r.residentId===resident.residentId && r.collection==='entries');const counts=computeMinimumCounts(items);const onPace=MINIMUMS.filter((m)=>counts[m.key]>=getTarget(m.key)*getTrainingFraction()).length;const shifts=pdStore.records.filter((r)=>r.residentId===resident.residentId && r.collection==='dutyShifts');const duty=calculateDutyMetrics(shifts);rows.push([resident.residentId,resident.alias || '',resident.level || '',resident.lastSnapshotAt || '',pdStore.records.filter((r)=>r.residentId===resident.residentId).length,Math.round(duty.average*10)/10,duty.daysOff,duty.calls,onPace,MINIMUMS.length]);}
-  downloadBlob(new Blob([rows.map((r)=>r.map(splitCSVValue).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),`EtherLog_cohort_${localDate()}.csv`);
+  const rows=[['residentId','trainingLevel','lastSnapshotAt','snapshotAgeDays','uniqueRecords','minimumsOnPace','minimumsTracked','targetCoveragePercent','expectedPacePercent','duty4WeekAverageHours','daysOff28','calls28','shortRestFlags','shiftsOver28Hours','dutyStatus','dutyAlerts']];
+  for(const model of models){rows.push([model.resident.residentId,model.resident.level || '',model.resident.lastSnapshotAt || '',model.snapshotAge ?? '',model.records.length,model.lines.filter((line)=>line.count>=line.target*model.fraction).length,MINIMUMS.length,Math.round(model.lines.reduce((sum,line)=>sum+line.coverage,0)/MINIMUMS.length*100),Math.round(model.fraction*100),Math.round(model.duty.average*10)/10,model.duty.daysOff,model.duty.calls,model.duty.shortRests,model.duty.overCap,model.duty.status,model.dutyAlerts]);}
+  downloadPDCSV(rows,'Cohort');
   toast('Cohort summary CSV downloaded.');
+}
+function addWorkbookSheet(XLSX,workbook,name,rows,widths,filter=true) {
+  const sheet=XLSX.utils.aoa_to_sheet(rows);
+  if(widths)sheet['!cols']=widths.map((wch)=>({wch}));
+  if(filter && rows.length>1 && rows[0].length){sheet['!autofilter']={ref:`A1:${XLSX.utils.encode_col(rows[0].length-1)}${rows.length}`};}
+  XLSX.utils.book_append_sheet(workbook,sheet,name);
+}
+function exportPDCohortWorkbook() {
+  if(!pdStore.residents.length){toast('Load or drop a cohort first.',true);return;}
+  const XLSX=window.XLSX;
+  if(!XLSX?.utils?.aoa_to_sheet || !XLSX.writeFile){toast('Offline Excel exporter is not available. Reload the app and try again.',true);return;}
+  try{
+    const models=buildPDReportModels();const summary=buildPDReportSummary(models);const year=academicYearTag();
+    const workbook=XLSX.utils.book_new();
+    const overview=[
+      ['EtherLog Program Director cohort report'],['Academic year',year],['Generated on',new Date().toLocaleString()],['Training levels included',[...new Set(models.map((m)=>m.resident.level || 'Not supplied'))].join(', ')],
+      ['Unique residents',models.length],['Snapshot files loaded',pdStore.sourceNames.length],['Deduplicated records',pdStore.records.length],['Duplicate rows collapsed',pdStore.duplicateCount],
+      ['Minimum lines at / above point-in-time pace',`${summary.onPace} / ${summary.totalLines}`],['Mean coverage of final targets',`${summary.coveragePercent}%`],['Residents with duty review flags',summary.dutyAlerts],['Snapshots at least 30 days old',summary.staleSnapshots],
+      ['Synthetic sample data',pdStore.synthetic?'YES — sample cohort only':'No synthetic sample flag'],
+      ['Interpretation','Minimum counts and automated duty screens are review aids, not proof of competence or official policy determinations.'],
+      ['Privacy','Contains pseudonymous resident portfolio and formative assessment data. Save only in the approved PD-restricted location.'],
+      ['Data scope','Summary workbook only; original JSON snapshots remain the full restorable source records. Voice audio is not embedded in this workbook.']
+    ];
+    addWorkbookSheet(XLSX,workbook,'Overview',overview,[42,72],false);
+    const cohort=[['Resident code','Training level','Last snapshot','Snapshot age (days)','Unique records','Minimum lines at pace','Lines tracked','Target coverage %','Expected pace %','4-week duty avg (h/wk)','Days off / 28','Calls / 28','Short rests','Shifts >28h','Duty status','Duty flags']];
+    const lines=[['Resident code','Training level','Line code','Tracked line','Group','Count','Target','Remaining','Final target coverage %','Expected pace %','Pace screen']];
+    const ccc=[['Resident code','Training level','Competency','Latest milestone date','Latest milestone level','Observed evidence','Next step / ILP gap','Latest evaluation date','Evaluation type','Entrustability / 5','Assessor initials','Feedback text','Audio note in source JSON']];
+    const dutyRows=[['Resident code','Training level','Snapshot date','Duty shifts imported','4-week average (h/wk)','Days off / 28','Calls / 28','Short rest flags','Shifts >28h','Duty status','Flags / review prompts']];
+    for(const model of models){
+      const {resident,duty}=model;
+      cohort.push([resident.residentId,resident.level || '',resident.lastSnapshotAt || '',model.snapshotAge ?? '',model.records.length,model.lines.filter((line)=>line.count>=line.target*model.fraction).length,MINIMUMS.length,Math.round(model.lines.reduce((sum,line)=>sum+line.coverage,0)/MINIMUMS.length*100),Math.round(model.fraction*100),Math.round(duty.average*10)/10,duty.daysOff,duty.calls,duty.shortRests,duty.overCap,duty.status,model.dutyAlerts]);
+      for(const line of model.lines)lines.push([resident.residentId,resident.level || '',line.code,line.label,line.group==='nested'?'Nested subminimum':'Core line',line.count,line.target,line.remaining,Math.round(line.coverage*100),Math.round(model.fraction*100),line.status]);
+      for(const competency of COMPETENCIES){
+        const mile=model.latestMilestones.get(competency.key);const evaluation=model.latestEvaluations.get(competency.key);
+        if(!mile && !evaluation)continue;
+        ccc.push([resident.residentId,resident.level || '',`${competency.key} · ${competency.short}`,mile?.date || '',mile?.level || '',mile?.evidence || '',mile?.gap || '',evaluation?.date || '',evaluation?.evaluationType || 'Consultant / 360 feedback',evaluation?.entrustability || '',evaluation?.consultantInitials || '',evaluation?.feedbackText || '',evaluation?.voiceNoteDataUrl?'Attached to source JSON; not embedded':'']);
+      }
+      dutyRows.push([resident.residentId,resident.level || '',resident.lastSnapshotAt || '',model.shifts.length,Math.round(duty.average*10)/10,duty.daysOff,duty.calls,duty.shortRests,duty.overCap,duty.status,model.dutyAlerts]);
+    }
+    addWorkbookSheet(XLSX,workbook,'Cohort',cohort,[18,16,22,18,14,20,14,18,16,21,14,12,12,12,14,35]);
+    addWorkbookSheet(XLSX,workbook,'ACGME-I Lines',lines,[18,16,12,42,22,12,12,12,22,18,16]);
+    addWorkbookSheet(XLSX,workbook,'CCC-ILP',ccc,[18,16,32,18,16,46,46,18,29,16,18,60,38]);
+    addWorkbookSheet(XLSX,workbook,'Duty Alerts',dutyRows,[18,16,22,18,22,14,12,14,14,14,42]);
+    workbook.Props={Title:`EtherLog PD Cohort ${year}`,Subject:'Local cohort summary and CCC / ILP report',Author:'EtherLog'};
+    XLSX.writeFile(workbook,pdReportFilename('Cohort', 'xlsx'),{bookType:'xlsx',compression:true});
+    toast('Excel workbook downloaded. Store it in the PD-restricted OneDrive folder.');
+  }catch(error){console.error(error);toast(`Could not create the Excel workbook: ${error.message || 'unexpected error'}`,true);}
+}
+function buildPDPrintReport() {
+  const models=buildPDReportModels();const summary=buildPDReportSummary(models);
+  const core=MINIMUMS.filter((line)=>line.group==='core');const nested=MINIMUMS.filter((line)=>line.group==='nested');
+  const overviewRows=[
+    ['Unique residents',models.length],['Snapshot files loaded',pdStore.sourceNames.length],['Deduplicated records',pdStore.records.length],['Duplicate rows collapsed',pdStore.duplicateCount],
+    ['Minimum lines at / above point-in-time pace',`${summary.onPace} / ${summary.totalLines}`],['Mean final-target coverage',`${summary.coveragePercent}%`],['Duty reviews flagged',summary.dutyAlerts],['Snapshots ≥30 days old',summary.staleSnapshots]
+  ];
+  const cohortRows=models.map((model)=>[model.resident.residentId,model.resident.level || 'Not supplied',model.resident.lastSnapshotAt ? `${model.resident.lastSnapshotAt.slice(0,10)} (${model.snapshotAge ?? '?'}d)`:'Unknown',model.records.length,`${model.lines.filter((line)=>line.count>=line.target*model.fraction).length}/${MINIMUMS.length}`,`${Math.round(model.lines.reduce((sum,line)=>sum+line.coverage,0)/MINIMUMS.length*100)}%`,`${Math.round(model.duty.average*10)/10}`,model.duty.daysOff,model.duty.calls,model.dutyAlerts]);
+  const lineRowsFor=(lineSet)=>models.map((model)=>[model.resident.residentId,model.resident.level || '',...lineSet.map((line)=>`${model.counts[line.key] || 0}/${getTarget(line.key)}`)]);
+  const cccRows=[];const dutyRows=[];
+  for(const model of models){
+    for(const competency of COMPETENCIES){const mile=model.latestMilestones.get(competency.key);const evaluation=model.latestEvaluations.get(competency.key);if(!mile && !evaluation)continue;cccRows.push([model.resident.residentId,model.resident.level || '',competency.key,mile?.level || '',mile?.date || '',mile?.evidence || '',mile?.gap || '',evaluation?.date || '',evaluation?.entrustability || '',evaluation?.consultantInitials || '',evaluation?.feedbackText || (evaluation?.voiceNoteDataUrl?'Audio note attached in source JSON':'')]);}
+    dutyRows.push([model.resident.residentId,model.resident.level || '',Math.round(model.duty.average*10)/10,model.duty.daysOff,model.duty.calls,model.duty.shortRests,model.duty.overCap,model.duty.status.toUpperCase(),model.dutyAlerts]);
+  }
+  const levels=[...new Set(models.map((model)=>model.resident.level || 'Not supplied'))].join(', ');
+  const syntheticNote=pdStore.synthetic?'<div class="report-warning"><strong>SYNTHETIC SAMPLE COHORT</strong> — demonstration records only; do not use for resident decisions.</div>':'';
+  const importNote=pdStore.warnings.length?`<section class="report-section"><h2>Import notes</h2><p>${pdStore.warnings.map(escapeHTML).join('<br>')}</p></section>`:'';
+  return `<header class="report-cover"><div class="report-kicker">ETHERLOG · PROGRAM DIRECTOR</div><h1>Cohort review report</h1><p class="report-subtitle">${escapeHTML(academicYearTag())} · Training levels: ${escapeHTML(levels || '—')} · Generated ${escapeHTML(new Date().toLocaleString())}</p><p class="report-confidential">PRIVATE EDUCATIONAL RECORD · Keep in the PD-restricted location.</p>${syntheticNote}</header>
+    <section class="report-section"><h2>Executive overview</h2><div class="report-metrics">${overviewRows.map(([label,value])=>reportMetricHTML(label,value)).join('')}</div>${reportTableHTML(['Resident code','Level','Latest snapshot','Unique records','Lines at pace','Target coverage','4-week avg h/wk','Days off / 28','Calls / 28','Duty review'],cohortRows,'compact')}<p class="report-note">Pace and duty-hour indicators are screening aids. ACGME-I case minima are not proof of competence and do not replace official policy or CCC judgment.</p></section>
+    <section class="report-section report-page-break"><h2>Core ACGME-I tracked lines</h2><p class="report-note">Cells show count / current starter target. Residents are sorted by training level and pseudonymous code.</p>${reportTableHTML(['Resident code','Level',...core.map((line)=>`${line.code} ${line.label}`)],lineRowsFor(core),'compact heatmap-table')}</section>
+    <section class="report-section report-page-break"><h2>Nested subminimums</h2><p class="report-note">Nested lines are tracked separately; confirm current official requirements and program interpretation.</p>${reportTableHTML(['Resident code','Level',...nested.map((line)=>`${line.code} ${line.label}`)],lineRowsFor(nested),'compact')}</section>
+    <section class="report-section report-page-break"><h2>CCC / ILP formative notes</h2><p class="report-note">Latest available competency evidence and assessment notes. Assessor initials are not a verified signature.</p>${reportTableHTML(['Resident code','Level','Competency','Level','Date','Evidence','Next step / gap','Eval date','Entrustability','Assessor initials','Feedback'],cccRows,'compact wrap')}</section>
+    <section class="report-section report-page-break"><h2>Duty-hour review</h2><p class="report-note">Calculated from uploaded shifts only. Missing or incomplete shift logs may appear as zero hours; verify against approved schedules and local rules.</p>${reportTableHTML(['Resident code','Level','4-week avg h/wk','Days off / 28','Calls / 28','Short rests','Shifts >28h','Screen','Review prompts'],dutyRows,'compact')}</section>
+    ${importNote}<footer class="report-footer">EtherLog v${APP_VERSION} · Summary only; original resident JSON snapshots remain the full source record. Exported ${escapeHTML(localDate())}.</footer>`;
+}
+function exportPDCohortPDF() {
+  if(!pdStore.residents.length){toast('Load or drop a cohort first.',true);return;}
+  const filename=pdReportFilename('Cohort','pdf');
+  showLocalReportPreview(filename,buildPDPrintReport());
+}
+
+function renderQRSVG(text) {
+  if (typeof window.qrcode !== 'function') throw new Error('Local QR encoder did not load.');
+  const qr = window.qrcode(0, 'M');
+  qr.addData(text, 'Byte');
+  qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true, alt: { text: 'Consultant micro-evaluation link QR code' } });
 }
 
 function renderQRSVG(text) {
@@ -1870,15 +2072,19 @@ function handleClick(event) {
     case 'export-json': exportJSON(); break;
     case 'export-csv': exportCSV(); break;
     case 'print-summary': exportPrintSummary(); break;
+    case 'print-local-report': printLocalReport(); break;
+    case 'close-local-report': closeLocalReportPreview(); break;
     case 'copy-eval-link': copyEvaluationLink(); break;
     case 'record-voice-feedback': startVoiceRecording(); break;
     case 'stop-voice-feedback': stopVoiceRecording(); break;
     case 'download-feedback': downloadFeedback(actionEl.dataset.id); break;
     case 'download-last-feedback': downloadLastFeedback(); break;
     case 'load-sample-cohort': loadSampleCohort(); break;
-    case 'clear-cohort': pdStore={snapshots:[],residents:[],records:[],duplicateCount:0,warnings:[],sourceNames:[]}; renderApp(); break;
+    case 'clear-cohort': pdStore={snapshots:[],residents:[],records:[],duplicateCount:0,warnings:[],sourceNames:[],synthetic:false}; renderApp(); break;
     case 'export-cohort': exportCohortCSV(false); break;
     case 'export-ccc': exportCohortCSV(true); break;
+    case 'export-pd-workbook': exportPDCohortWorkbook(); break;
+    case 'export-pd-pdf': exportPDCohortPDF(); break;
     case 'restore-merge': applyRestore('merge'); break;
     case 'restore-replace': applyRestore('replace'); break;
     case 'export-events': exportEvents(); break;

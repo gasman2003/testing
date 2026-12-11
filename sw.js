@@ -1,10 +1,11 @@
-const VERSION = 'etherlog-shell-v1.0.0';
+const VERSION = 'etherlog-shell-v1.1.0';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './vendor/qrcode-generator.js',
+  './vendor/xlsx.full.min.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './pd/',
