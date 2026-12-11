@@ -1,5 +1,7 @@
-/* EtherLog 1.2.0 · static, offline-first residency workspace */
-const APP_VERSION = '1.2.0';
+import { clearClinicalToolSession, handleClinicalToolChange, renderClinicalTools, restoreClinicalToolDrafts, setClinicalToolTab } from './clinical-tools.js';
+
+/* EtherLog 1.3.0 · static, offline-first residency workspace */
+const APP_VERSION = '1.3.0';
 const SCHEMA_VERSION = 2;
 const DB_NAME = 'etherlog-private-workspace';
 const DB_STORE = 'root';
@@ -92,6 +94,72 @@ const CHECKLISTS = {
       'Optimize airway, oxygenation, IV/IO access, and medication delivery per local protocol.',
       'Prepare for resuscitative delivery when indicated; follow local timing and role assignments.',
       'Continue team communication, neonatal planning, documentation, and structured debrief.'
+    ]
+  },
+  bronchospasm: {
+    title: 'Severe bronchospasm', subtitle: 'Crisis checklist · local peri-operative respiratory emergency pathway', color: 'amber',
+    actions: [
+      'Call for help; announce suspected bronchospasm and assess oxygenation, ventilation, and circulation.',
+      'Give oxygen and support ventilation; check circuit, tube position / patency, and equipment before escalating treatment.',
+      'Reassess with waveform capnography, chest movement, auscultation, airway pressures, and hemodynamic trend.',
+      'Consider competing or concurrent causes, including anaphylaxis, aspiration, obstruction, and pneumothorax.',
+      'Treat using the current local bronchospasm pathway; request senior / critical-care support if response is inadequate.',
+      'Reassess, plan postoperative monitoring, document the event, and complete a team debrief.'
+    ]
+  },
+  'periop-arrest': {
+    title: 'Peri-operative cardiac arrest', subtitle: 'Crisis checklist · current resuscitation algorithm and local peri-operative modifications', color: 'rose',
+    actions: [
+      'Declare cardiac arrest; call the resuscitation team and assign compressor, airway, monitor, medications, timer, and recorder roles.',
+      'Start high-quality CPR and identify the rhythm; defibrillate when indicated by the current algorithm.',
+      'Optimize oxygenation / ventilation and establish IV/IO access while minimizing interruptions in compressions.',
+      'Search for and treat reversible causes; consider peri-operative context and follow local modification guidance.',
+      'Use closed-loop communication and the current resuscitation algorithm; this aid contains no drug doses or energy settings.',
+      'After ROSC, stabilize, arrange destination / handover, document times, and conduct a structured debrief.'
+    ]
+  },
+  'high-spinal': {
+    title: 'High / total neuraxial block', subtitle: 'Crisis checklist · local neuraxial complication pathway', color: 'cyan',
+    actions: [
+      'Recognize a rapidly ascending block, upper-limb weakness, impaired speech / ventilation, hypotension, or bradycardia after neuraxial dosing.',
+      'Call for help; stop further neuraxial dosing and summon anesthesia, obstetric, and resuscitation support as appropriate.',
+      'Support airway, oxygenation, and ventilation; prepare for assisted ventilation / airway management if needed.',
+      'Monitor circulation and provide hemodynamic support under the current local protocol.',
+      'Reassess block progression, consciousness, respiratory effort, and response continuously; consider alternate diagnoses.',
+      'Continue observation until recovery is established; document timing, treatment, handover, and debrief.'
+    ]
+  },
+  pph: {
+    title: 'Obstetric hemorrhage', subtitle: 'Crisis checklist · local postpartum hemorrhage / major hemorrhage pathway', color: 'coral',
+    actions: [
+      'Activate the local obstetric hemorrhage response; call obstetric, anesthesia, midwifery, blood-bank, and additional teams as indicated.',
+      'Assign roles and assess airway, breathing, circulation, mental status, ongoing loss, and response to treatment.',
+      'Support uterine / surgical source control with the obstetric team; prepare for escalation or transfer to theatre.',
+      'Establish access, send baseline and repeat investigations, warm the patient / fluids, and coordinate blood availability per local policy.',
+      'Resuscitate and correct coagulopathy using the current local algorithm; this aid contains no transfusion ratios or medication doses.',
+      'Reassess bleeding and physiology, plan ongoing monitoring, document key times, and complete handover / debrief.'
+    ]
+  },
+  mtp: {
+    title: 'Massive transfusion protocol', subtitle: 'Crisis checklist · local MTP and blood-bank instructions', color: 'rose',
+    actions: [
+      'Activate the institutional MTP and notify the blood bank; state location, callback, urgency, and responsible clinician.',
+      'Assign a transfusion lead, runner, recorder / timekeeper, and person responsible for sample / product identification checks.',
+      'Prioritize hemorrhage source control, large-bore access, warming, and continuous reassessment.',
+      'Send and repeat blood count, blood gas, coagulation / fibrinogen, and ionized-calcium tests as directed by local protocol.',
+      'Administer and monitor components / adjuncts only under the current local MTP; this aid contains no ratios or doses.',
+      'Reassess response, de-escalate / stop MTP with the blood bank, return unused products as directed, document, and hand over.'
+    ]
+  },
+  transfer: {
+    title: 'Critical-care transfer', subtitle: 'Crisis checklist · local intrahospital / interfacility transfer policy', color: 'blue',
+    actions: [
+      'Stabilize immediate threats and identify the destination, indication, urgency, and appropriate transport team.',
+      'Obtain accepting-team agreement; assign a transfer lead and confirm the receiving location is ready.',
+      'Check airway / ventilator, oxygen supply, monitoring, power, suction, access, infusions, and equipment for the whole journey.',
+      'Reconcile infusions, medications, lines, drains, blood products, and contingency plans with the sending and receiving teams.',
+      'Give a structured handover with current status, events, investigations, treatment, outstanding tasks, and escalation plan.',
+      'Confirm documentation, key timestamps, escort / contact details, and a face-to-face arrival handover.'
     ]
   }
 };
@@ -232,7 +300,6 @@ let voiceStartedAt = 0;
 let caseFilter = 'all';
 let caseSearch = '';
 let selectedCareId = null;
-let activeToolkitTab = 'dosing';
 
 function openDB() {
   if (dbPromise) return dbPromise;
@@ -353,7 +420,7 @@ function routeMeta(route) {
     duty: ['Duty hours & call', 'Well-being monitor', 'Rolling 4-week hours, days off, rest intervals, calls, and a peer-swap check.'],
     milestones: ['Assessments & Milestones', 'Learning progression', 'Six core competencies, Milestones 2.0 levels, and consultant micro-evaluations.'],
     academics: ['Academics & CPD', 'Scholarship & teaching', 'CPD/CME, conferences, presentations, QI/scholarship, and board preparation.'],
-    toolkit: ['Bedside toolkit', 'Quick reference', 'Weight-based dose / local-anesthetic calculations and timestamped crisis checklists.'],
+    toolkit: ['Bedside clinical tools', 'Educational draft calculators', 'Cited risk scores, medication arithmetic, pediatric references, viscoelastic prompts, and timestamped crisis aids. Not HMC-approved.'],
     backup: ['Backup & restore', 'Your data, your device', 'Export a portable snapshot, restore or merge, and review your local-data footprint.'],
     encyclopedia: ['Clinical reference companion', 'Education only · draft library', 'Search the offline-ready reference collection. Draft monographs remain outside resident exports and require current local validation.'],
     pd: ['Program Director dashboard', 'Browser-only cohort review', 'Drop resident snapshots here for an in-memory, zero-server merge and CCC summary.']
@@ -425,7 +492,10 @@ function renderApp() {
       <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
     </div>`;
   if (route === 'cases') applyCaseSearch();
-  if (route === 'toolkit') updateDoseCalculator();
+  if (route === 'toolkit') {
+    const clinicalRoot = document.getElementById('clinical-tools-root');
+    if (clinicalRoot) restoreClinicalToolDrafts(clinicalRoot);
+  }
   if (route === 'encyclopedia') void loadEncyclopediaView();
   updateLiveTimer();
 }
@@ -1012,48 +1082,19 @@ function renderAcademicsPage() {
 }
 
 function renderToolkitPage() {
-  const isDosing = activeToolkitTab === 'dosing';
-  const dosePanel = `<div class="card"><div class="card-head"><div><h3 class="card-title">${isDosing ? 'Weight-based dose calculator' : 'Local-anesthetic max-dose check'}</h3><p class="card-subtitle">One weight input · screen-only calculation · confirm concentration and local protocol</p></div><span class="badge cyan">Offline</span></div>
-    <div class="tool-tabs"><button class="tool-tab ${isDosing ? 'active' : ''}" type="button" data-action="tool-tab" data-tab="dosing">Emergency dosing</button><button class="tool-tab ${!isDosing ? 'active' : ''}" type="button" data-action="tool-tab" data-tab="local">Local anesthetic</button></div>
-    <div class="form-grid" style="margin-top:14px"><div class="form-field"><label for="calc-weight">Weight (kg)</label><input id="calc-weight" type="number" min="0.5" max="300" step="0.1" value="20" inputmode="decimal"></div>
-      ${isDosing ? `<div class="form-field"><label for="calc-drug">Medication / use</label><select id="calc-drug"><option value="epi-im">Epinephrine · IM anaphylaxis</option><option value="epi-io">Epinephrine · IV/IO resuscitation</option><option value="atropine">Atropine</option><option value="adenosine">Adenosine · first / repeat</option></select></div>` : `<div class="form-field"><label for="calc-drug">Agent / formulation</label><select id="calc-drug"><option value="lidocaine">Lidocaine, plain</option><option value="lidocaine-epi">Lidocaine, with epinephrine</option><option value="bupivacaine">Bupivacaine, plain</option><option value="bupivacaine-epi">Bupivacaine, with epinephrine</option><option value="ropivacaine">Ropivacaine</option><option value="mepivacaine">Mepivacaine, plain</option></select></div>`}
-    </div><div class="calc-result" id="calc-result"></div><div class="med-warning">${icon('alert',14)} Educational calculator only. Check the current institution-approved formulary, age-specific guidance, concentration, route, cumulative exposure, patient factors, and clinician judgment. Local-anesthetic maximums vary; additive toxicity matters when agents are combined.</div></div>`;
-  const checklistCards = Object.entries(CHECKLISTS).map(([key, c]) => `<button class="checklist-card" type="button" data-action="open-checklist" data-checklist="${key}"><span class="check-icon">${icon(key === 'maternal' ? 'heart' : key === 'airway' ? 'alert' : 'activity',16)}</span><span><strong>${escapeHTML(c.title)}</strong><small>Start timestamped event</small></span></button>`).join('');
-  return `${pageHeader('Bedside toolkit', 'Offline calculators and cognitive aids for quick reference. Follow approved HMC / Qatar protocols and confirm every dose.', `<button class="quiet-btn" type="button" data-action="open-checklist" data-checklist="last">${icon('alert',15)} Start LAST event</button>`)}
-    <div class="toolkit-grid"><div>${dosePanel}<div class="card" style="margin-top:15px"><div class="card-head"><div><h3 class="card-title">Emergency event exports</h3><p class="card-subtitle">Checklists are timestamped and stored locally without patient identifiers.</p></div><span class="badge coral">${state.entries.filter((x) => x.type === 'event').length} events</span></div><button class="quiet-btn" type="button" data-action="export-events">${icon('download',15)} Export event JSON</button></div></div>
-      <div class="card"><div class="card-head"><div><h3 class="card-title">Crisis cognitive aids</h3><p class="card-subtitle">Use alongside the local emergency algorithm; not a substitute for calling for help.</p></div>${icon('alert',17)}</div><div class="checklist-grid">${checklistCards}</div><div class="form-notice" style="margin-top:12px">${icon('shield',14)} The checklist language is a high-level prompt. Use current local dosing cards and team protocols.</div></div></div>
-    <div class="section-title"><div><h2>Recent clinical events</h2><p>Stored action timestamps · no patient information</p></div><span class="badge coral">${state.entries.filter((x) => x.type === 'event').length} logged</span></div>
-    <div class="record-list">${sortNewest(state.entries.filter((x) => x.type === 'event')).slice(0,10).map((x) => `<article class="record-card"><span class="record-marker" style="--accent:var(--coral);--accent-soft:var(--coral-soft)">${icon('alert',16)}</span><div class="record-main"><h3>${escapeHTML(x.checklistTitle || 'Emergency checklist event')}</h3><p>Started ${dateTimeLabel(x.startedAt)} · ${x.actions?.filter(a => a.checked).length || 0}/${x.actions?.length || 0} actions checked</p></div><div class="record-side"><button class="icon-btn" type="button" data-action="export-event" data-id="${escapeHTML(x.entryId)}" aria-label="Export event">${icon('download',15)}</button></div></article>`).join('') || `<div class="empty-state" style="min-height:140px"><div><h3>No emergency events recorded</h3><p>Open a checklist to start a timestamped event log.</p></div></div>`}</div>`;
-}
-function updateDoseCalculator() {
-  const weight = safeNumber(document.getElementById('calc-weight')?.value, 0);
-  const drug = document.getElementById('calc-drug')?.value || '';
-  const result = document.getElementById('calc-result');
-  if (!result) return;
-  if (!(weight > 0)) { result.innerHTML = `<div class="calc-result-card"><strong>Enter a weight</strong><span>kg</span></div>`; return; }
-  let cards = [];
-  const round = (n, digits = 2) => Number(n.toFixed(digits));
-  if (drug === 'epi-im') {
-    const dose = Math.min(weight * .01, .5); cards = [['Calculated dose', `${round(dose,3)} mg`], ['1 mg/mL volume', `${round(dose,2)} mL`], ['Dose basis', '0.01 mg/kg · max 0.5 mg'], ['Route', 'IM · confirm local protocol']];
-  } else if (drug === 'epi-io') {
-    const dose = Math.min(weight * .01, 1); cards = [['Calculated dose', `${round(dose,3)} mg`], ['0.1 mg/mL volume', `${round(dose*10,2)} mL`], ['Dose basis', '0.01 mg/kg · max 1 mg'], ['Route', 'IV / IO · concentration critical']];
-  } else if (drug === 'atropine') {
-    const dose = clamp(weight * .02, .1, 1); cards = [['Calculated dose', `${round(dose,3)} mg`], ['Dose basis', '0.02 mg/kg'], ['Single-dose range', '0.1–1 mg reference'], ['Check', 'Age-specific max / repeat interval']];
-  } else if (drug === 'adenosine') {
-    const first = Math.min(weight * .1, 6); const second = Math.min(weight * .2, 12); cards = [['First dose', `${round(first,2)} mg`], ['Repeat dose', `${round(second,2)} mg`], ['Reference', '0.1 then 0.2 mg/kg'], ['Maximums', '6 mg then 12 mg']];
-  } else {
-    const table = {
-      'lidocaine': { per: 4.5, cap: 300, concentration: 10, title: 'Lidocaine plain · 4.5 mg/kg, max 300 mg' },
-      'lidocaine-epi': { per: 7, cap: 500, concentration: 10, title: 'Lidocaine + epinephrine · 7 mg/kg, max 500 mg' },
-      'bupivacaine': { per: 2, cap: 175, concentration: 2.5, title: 'Bupivacaine plain · 2 mg/kg, max 175 mg' },
-      'bupivacaine-epi': { per: 3, cap: 225, concentration: 2.5, title: 'Bupivacaine + epinephrine · 3 mg/kg, max 225 mg' },
-      'ropivacaine': { per: 3, cap: 225, concentration: 7.5, title: 'Ropivacaine · 3 mg/kg, max 225 mg' },
-      'mepivacaine': { per: 4.5, cap: 400, concentration: 10, title: 'Mepivacaine plain · 4.5 mg/kg, max 400 mg' }
-    }[drug];
-    const maxMg = Math.min(weight * table.per, table.cap);
-    cards = [['Maximum reference dose', `${round(maxMg,1)} mg`], ['At common concentration', `≤${round(maxMg/table.concentration,1)} mL`], ['Dose rule', table.title], ['Concentration assumed', `${table.concentration} mg/mL`]];
-  }
-  result.innerHTML = cards.map(([label,value]) => `<div class="calc-result-card"><strong>${escapeHTML(value)}</strong><span>${escapeHTML(label)}</span></div>`).join('');
+  const events = sortNewest(state.entries.filter((row) => row.type === 'event'));
+  const recentRows = events.slice(0, 10).map((row) => {
+    const actions = Array.isArray(row.actions) ? row.actions : [];
+    const checked = actions.filter((action) => action.checked).length;
+    const status = row.completedAt ? 'Complete' : 'In progress';
+    return `<article class="record-card"><span class="record-marker" style="--accent:var(--coral);--accent-soft:var(--coral-soft)">${icon('alert',16)}</span><div class="record-main"><h3>${escapeHTML(row.checklistTitle || 'Emergency checklist event')}</h3><p>Started ${dateTimeLabel(row.startedAt)} · ${checked}/${actions.length} prompts checked · ${status}</p></div><div class="record-side"><button class="icon-btn" type="button" data-action="export-event" data-id="${escapeHTML(row.entryId)}" aria-label="Export event">${icon('download',15)}</button></div></article>`;
+  }).join('');
+  const headerActions = `<button class="quiet-btn" type="button" data-action="clear-clinical-session">Clear calculator memory</button><button class="secondary-btn" type="button" data-action="open-checklist" data-checklist="airway">${icon('alert',14)} Start airway event</button><button class="quiet-btn" type="button" data-action="export-events">${icon('download',14)} Export events</button>`;
+  return `${pageHeader('Bedside clinical tools', 'Educational calculators and cognitive aids for supervised reference. Confirm every score, dose, concentration, and emergency action against current primary sources and approved HMC/Qatar pathways.', headerActions)}
+    <div id="clinical-tools-root">${renderClinicalTools(undefined, events.length)}</div>
+    <div class="section-title"><div><h2>Recent crisis events</h2><p>Timestamped checklist actions · no patient identifiers · stored in the resident workspace</p></div><span class="badge coral">${events.length} logged</span></div>
+    <div class="record-list">${recentRows || `<div class="empty-state" style="min-height:140px"><div><h3>No crisis events recorded</h3><p>Open the Crisis · transfer tab to start a local timestamped checklist.</p></div></div>`}</div>
+    <div class="rule-note" style="margin-top:15px">${icon('shield',15)}<p><strong>Privacy boundary:</strong> calculator drafts remain in the page’s in-memory session store and never enter backups or exports. Crisis event logs are separate resident-workspace entries; keep all notes de-identified and protect exported backups.</p></div>`;
 }
 
 function renderBackupPage() {
@@ -2082,7 +2123,8 @@ function handleClick(event) {
     case 'show-record': showRecordDetails(actionEl.dataset.id); break;
     case 'close-modal': closeModal(); break;
     case 'more-menu': openMoreMenu(); break;
-    case 'tool-tab': activeToolkitTab=actionEl.dataset.tab || 'dosing'; renderApp(); break;
+    case 'clinical-tab': setClinicalToolTab(actionEl.dataset.tab || 'risk'); renderApp(); break;
+    case 'clear-clinical-session': clearClinicalToolSession(); renderApp(); toast('In-memory calculator inputs cleared.'); break;
     case 'export-json': exportJSON(); break;
     case 'export-csv': exportCSV(); break;
     case 'print-summary': exportPrintSummary(); break;
@@ -2108,6 +2150,8 @@ function handleClick(event) {
   }
 }
 function handleSubmit(event) {
+  const clinicalForm=event.target.closest('form[data-clinical-tool]');
+  if(clinicalForm){event.preventDefault();handleClinicalToolChange(clinicalForm);return;}
   const form=event.target.closest('form[data-form]'); if(!form)return;
   event.preventDefault();
   switch(form.dataset.form){
@@ -2126,7 +2170,8 @@ function handleSubmit(event) {
 }
 async function handleChange(event) {
   const target=event.target;
-  if(target.id==='calc-drug' || target.id==='calc-weight'){updateDoseCalculator();return;}
+  const clinicalForm=target.closest('form[data-clinical-tool]');
+  if(clinicalForm){handleClinicalToolChange(clinicalForm);return;}
   if(target.matches('[data-check-event]')){updateChecklistAction(target);return;}
   if(target.id==='restore-json'){
     const file=target.files?.[0]; if(file) await readRestoreFile(file); target.value=''; return;
@@ -2137,9 +2182,10 @@ async function handleChange(event) {
 }
 function handleInput(event) {
   const target=event.target;
+  const clinicalForm=target.closest('form[data-clinical-tool]');
+  if(clinicalForm){handleClinicalToolChange(clinicalForm);return;}
   if(target.id==='case-search'){caseSearch=target.value;applyCaseSearch();return;}
   if(target.id==='theatre-paste'){updateTheatrePreview();return;}
-  if(target.id==='calc-weight'){updateDoseCalculator();return;}
 }
 function handleDragOver(event) {
   const zone=event.target.closest('#pd-dropzone'); if(!zone)return;
@@ -2164,7 +2210,18 @@ document.addEventListener('dragover',handleDragOver);
 document.addEventListener('dragleave',handleDragLeave);
 document.addEventListener('drop',handleDrop);
 document.addEventListener('click',(event)=>{const scrim=event.target.classList?.contains('modal-scrim')?event.target:null;if(scrim)closeModal();});
-document.addEventListener('keydown',(event)=>{if(event.key==='Escape' && document.querySelector('.modal-scrim'))closeModal();});
+document.addEventListener('keydown',(event)=>{
+  if(event.key==='Escape' && document.querySelector('.modal-scrim')){closeModal();return;}
+  const activeTab=event.target.closest?.('[role="tab"][data-action="clinical-tab"]');
+  if(!activeTab || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+  const tabs=[...document.querySelectorAll('[role="tab"][data-action="clinical-tab"]')];
+  const current=tabs.indexOf(activeTab);if(current<0 || !tabs.length)return;
+  event.preventDefault();
+  const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(current+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+  const tabKey=tabs[next].dataset.tab || 'risk';
+  setClinicalToolTab(tabKey);renderApp();
+  document.getElementById(`clinical-tab-${tabKey}`)?.focus({preventScroll:true});
+});
 window.addEventListener('popstate',()=>{closeModal();renderApp();});
 window.addEventListener('hashchange',()=>{closeModal();renderApp();});
 window.addEventListener('beforeinstallprompt',(event)=>{event.preventDefault();installPromptEvent=event;renderApp();});

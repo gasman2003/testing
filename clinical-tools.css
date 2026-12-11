@@ -1,0 +1,87 @@
+/* Clinical tools · cautious draft UI */
+.clinical-tools { display: grid; gap: 13px; min-width: 0; }
+.clinical-warning { display: grid; grid-template-columns: max-content minmax(0,1fr); align-items: start; gap: 11px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--amber) 38%, var(--line)); border-radius: 15px; background: var(--amber-soft); color: var(--ink-2); }
+.clinical-warning strong { display: inline-flex; align-items: center; min-height: 24px; padding: 4px 8px; border-radius: 8px; color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, var(--panel)); font-size: 9px; font-weight: 900; letter-spacing: .04em; white-space: nowrap; }
+.clinical-warning span { font-size: 10px; line-height: 1.55; }
+.clinical-tabs { display: flex; gap: 5px; overflow-x: auto; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-3); scrollbar-width: thin; }
+.clinical-tabs .tool-tab { flex: 1 0 auto; min-width: 108px; min-height: 40px; padding: 0 11px; border: 0; border-radius: 10px; color: var(--muted); background: transparent; font-size: 10px; font-weight: 760; white-space: nowrap; }
+.clinical-tabs .tool-tab.active { color: var(--ink); background: var(--panel); box-shadow: var(--shadow-sm); }
+.clinical-tabs .tool-tab:focus-visible { outline: none; box-shadow: var(--focus); }
+.clinical-module-content { min-width: 0; }
+.clinical-score-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 13px; }
+.clinical-card { min-width: 0; padding: 17px; }
+.clinical-card-wide { grid-column: 1 / -1; }
+.clinical-card .card-head { margin-bottom: 13px; }
+.clinical-card .card-title { font-size: 13px; }
+.clinical-card .card-subtitle { max-width: 700px; font-size: 10px; }
+.clinical-card .badge { flex: 0 0 auto; }
+.clinical-fieldset { min-width: 0; margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel-2); }
+.clinical-fieldset legend { padding: 0 5px; color: var(--ink-2); font-size: 10px; font-weight: 820; }
+.clinical-fieldset .form-grid { gap: 10px; }
+.clinical-check-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.clinical-check { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink-2); background: var(--panel); font-size: 10px; line-height: 1.4; cursor: pointer; }
+.clinical-check:has(input:checked) { border-color: color-mix(in srgb, var(--teal) 34%, var(--line)); color: var(--teal); background: var(--teal-soft); }
+.clinical-check input { flex: 0 0 auto; width: 15px; height: 15px; margin: 1px 0 0; accent-color: var(--teal); }
+.clinical-check span { min-width: 0; }
+.clinical-check small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; line-height: 1.4; }
+.clinical-result { display: grid; gap: 8px; min-width: 0; margin-top: 12px; }
+.clinical-metric-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; min-width: 0; }
+.clinical-metric { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 10px 11px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel-2); }
+.clinical-metric > span { color: var(--muted); font-size: 9px; font-weight: 730; line-height: 1.35; }
+.clinical-metric > strong { color: var(--teal); font-size: 15px; font-weight: 820; line-height: 1.25; overflow-wrap: anywhere; }
+.clinical-metric > small { color: var(--muted); font-size: 8px; line-height: 1.4; overflow-wrap: anywhere; }
+.clinical-metric.is-warning { border-color: color-mix(in srgb, var(--amber) 32%, var(--line)); background: var(--amber-soft); }
+.clinical-metric.is-warning > strong { color: var(--amber); }
+.clinical-metric.is-danger { border-color: color-mix(in srgb, var(--rose) 34%, var(--line)); background: var(--rose-soft); }
+.clinical-metric.is-danger > strong { color: var(--rose); }
+.clinical-metric.is-good > strong { color: var(--green); }
+.clinical-result-note { margin: 8px 0 0; color: var(--muted); font-size: 9px; line-height: 1.55; overflow-wrap: anywhere; }
+.clinical-muted { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.clinical-source { display: grid; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.clinical-source > span { color: var(--muted); font-size: 8px; font-weight: 790; letter-spacing: .05em; text-transform: uppercase; }
+.clinical-source > div { display: flex; flex-wrap: wrap; gap: 5px 12px; }
+.clinical-source a { color: var(--cyan); font-size: 9px; line-height: 1.45; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--cyan) 35%, transparent); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.clinical-source a:hover { color: var(--teal); }
+.clinical-session-note { padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--muted); background: var(--panel-2); font-size: 9px; line-height: 1.5; }
+.clinical-session-note code { color: var(--ink-2); font-size: 9px; }
+.clinical-tool-callout { margin-bottom: 12px; padding: 13px 15px; border: 1px solid color-mix(in srgb, var(--rose) 26%, var(--line)); border-radius: 13px; color: var(--ink-2); background: var(--rose-soft); font-size: 10px; line-height: 1.5; }
+.clinical-tool-callout strong { color: var(--rose); }
+.permission-placeholder { display: grid; gap: 8px; padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.permission-placeholder p { margin: 0 0 2px; color: var(--ink-2); font-size: 10px; line-height: 1.55; }
+.permission-placeholder .secondary-btn, .permission-placeholder .text-btn { justify-self: start; min-height: 36px; font-size: 10px; }
+.clinical-detail-list { display: grid; gap: 7px; margin: 0; padding-left: 19px; color: var(--ink-2); font-size: 10px; line-height: 1.5; }
+.clinical-detail-list li::marker { color: var(--cyan); }
+.la-agent-list { display: grid; gap: 8px; margin-top: 12px; }
+.la-entry-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px 10px; padding: 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.la-entry-row strong, .la-entry-row > span { grid-column: 1 / -1; }
+.la-entry-row strong { font-size: 10px; }
+.la-entry-row > span { margin-top: -5px; color: var(--muted); font-size: 8px; }
+.la-entry-row label { align-self: end; color: var(--ink-2); font-size: 9px; font-weight: 740; }
+.la-entry-row input { width: 100%; min-width: 0; min-height: 37px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--panel); font-size: 10px; }
+.la-gauge { height: 9px; margin-top: 10px; overflow: hidden; border-radius: 99px; background: var(--panel-3); }
+.la-gauge > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,var(--teal),var(--amber),var(--rose)); }
+.clinical-card .form-field input, .clinical-card .form-field select { min-height: 39px; padding: 8px 9px; font-size: 10px; }
+.clinical-card .form-field label { font-size: 9px; }
+.clinical-card .form-field small { font-size: 8px; }
+#clinical-tools-root + .section-title { margin-top: 26px; }
+
+@media (max-width: 920px) {
+  .clinical-score-grid { gap: 11px; }
+  .clinical-card { padding: 14px; }
+}
+@media (max-width: 680px) {
+  .clinical-warning { grid-template-columns: 1fr; gap: 7px; padding: 12px; }
+  .clinical-warning strong { justify-self: start; }
+  .clinical-score-grid { grid-template-columns: 1fr; }
+  .clinical-card-wide { grid-column: auto; }
+  .clinical-check-grid, .clinical-metric-grid { grid-template-columns: 1fr; }
+  .clinical-fieldset { padding: 10px; }
+  .clinical-tabs .tool-tab { min-width: 112px; }
+  .la-entry-row { gap: 6px 8px; }
+  .clinical-source > div { display: grid; }
+}
+@media (max-width: 380px) {
+  .la-entry-row { grid-template-columns: 1fr; }
+  .la-entry-row strong, .la-entry-row > span { grid-column: auto; }
+  .la-entry-row label { margin-top: 3px; }
+}

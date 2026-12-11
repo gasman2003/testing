@@ -1,4 +1,4 @@
-const VERSION = 'etherlog-shell-v1.2.0';
+const VERSION = 'etherlog-shell-v1.3.0';
 const ENCYCLOPEDIA_CHUNKS = [
   './encyclopedia_ref_store/chunks/preop-optimization.json',
   './encyclopedia_ref_store/chunks/equipment-physics-monitoring.json',
@@ -19,7 +19,10 @@ const SHELL = [
   './',
   './index.html',
   './styles.css',
+  './clinical-tools.css',
   './app.js',
+  './clinical-tools.js',
+  './companion_session_store/index.js',
   './companion.js',
   './vendor/qrcode-generator.js',
   './vendor/xlsx.full.min.js',
