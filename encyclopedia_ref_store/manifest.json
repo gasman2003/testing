@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-11T06:55:29.212Z",
+  "monographCount": 56,
+  "domainCount": 14,
+  "domains": [
+    {
+      "id": "preop-optimization",
+      "title": "Pre-op optimization",
+      "accent": "#17b89a",
+      "summary": "Risk assessment, medication planning, and comorbidity optimization.",
+      "count": 4,
+      "chunk": "chunks/preop-optimization.json"
+    },
+    {
+      "id": "equipment-physics-monitoring",
+      "title": "Equipment, physics & monitoring",
+      "accent": "#3a9fdb",
+      "summary": "Workstation readiness, monitoring, signal quality, and procedural safety.",
+      "count": 4,
+      "chunk": "chunks/equipment-physics-monitoring.json"
+    },
+    {
+      "id": "pharmacology-comprehensive",
+      "title": "Comprehensive pharmacology",
+      "accent": "#9169d7",
+      "summary": "Anesthetic drugs, analgesia, reversal, infusions, and toxicity prevention.",
+      "count": 4,
+      "chunk": "chunks/pharmacology-comprehensive.json"
+    },
+    {
+      "id": "airway-management",
+      "title": "Airway management",
+      "accent": "#e37857",
+      "summary": "Airway assessment, oxygenation, intubation, extubation, and rescue planning.",
+      "count": 4,
+      "chunk": "chunks/airway-management.json"
+    },
+    {
+      "id": "regional-neuraxial",
+      "title": "Regional & neuraxial",
+      "accent": "#28a9b6",
+      "summary": "Neuraxial techniques, peripheral blocks, anticoagulation, and complications.",
+      "count": 4,
+      "chunk": "chunks/regional-neuraxial.json"
+    },
+    {
+      "id": "pocus-perioperative",
+      "title": "Perioperative POCUS",
+      "accent": "#23b9ad",
+      "summary": "Focused cardiac, lung, gastric, trauma, and vascular ultrasound.",
+      "count": 4,
+      "chunk": "chunks/pocus-perioperative.json"
+    },
+    {
+      "id": "general-ortho-uro-ent-ophtho",
+      "title": "General, ortho, uro, ENT & ophthalmic",
+      "accent": "#d59631",
+      "summary": "Procedure-specific planning across general, orthopedic, urologic, ENT, and eye surgery.",
+      "count": 4,
+      "chunk": "chunks/general-ortho-uro-ent-ophtho.json"
+    },
+    {
+      "id": "obstetric-anesthesia",
+      "title": "Obstetric anesthesia",
+      "accent": "#df668d",
+      "summary": "Labor, cesarean, hypertensive disorders, hemorrhage, and maternal emergencies.",
+      "count": 4,
+      "chunk": "chunks/obstetric-anesthesia.json"
+    },
+    {
+      "id": "pediatric-neonatal",
+      "title": "Pediatric & neonatal",
+      "accent": "#3fa6ce",
+      "summary": "Developmental physiology, pediatric airway, dosing, and neonatal risk.",
+      "count": 4,
+      "chunk": "chunks/pediatric-neonatal.json"
+    },
+    {
+      "id": "cardiothoracic-vascular",
+      "title": "Cardiothoracic & vascular",
+      "accent": "#d35665",
+      "summary": "Cardiac surgery, valvular physiology, mechanical support, thoracic, and vascular care.",
+      "count": 4,
+      "chunk": "chunks/cardiothoracic-vascular.json"
+    },
+    {
+      "id": "neuroanesthesia-trauma-burns",
+      "title": "Neuroanesthesia, trauma & burns",
+      "accent": "#7656cc",
+      "summary": "Brain injury, neurovascular surgery, trauma resuscitation, and burns.",
+      "count": 4,
+      "chunk": "chunks/neuroanesthesia-trauma-burns.json"
+    },
+    {
+      "id": "nora-ambulatory",
+      "title": "NORA & ambulatory",
+      "accent": "#5876d8",
+      "summary": "MRI, interventional suites, endoscopy, ECT, and ambulatory recovery.",
+      "count": 4,
+      "chunk": "chunks/nora-ambulatory.json"
+    },
+    {
+      "id": "sicu-critical-care",
+      "title": "SICU & critical care",
+      "accent": "#cc5a71",
+      "summary": "Ventilation, shock, renal support, airway procedures, and neurologic death/donation.",
+      "count": 4,
+      "chunk": "chunks/sicu-critical-care.json"
+    },
+    {
+      "id": "acute-chronic-pain-crisis",
+      "title": "Acute, chronic pain & crisis",
+      "accent": "#a65fca",
+      "summary": "Analgesia, PCA, catheter troubleshooting, chronic pain, and crisis cognitive aids.",
+      "count": 4,
+      "chunk": "chunks/acute-chronic-pain-crisis.json"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "etherlog-static-pwa",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Build-time clinical reference compiler for the offline-first EtherLog PWA",
+  "scripts": {
+    "generate:monographs": "node scripts/generate-monographs.mjs",
+    "build:encyclopedia": "node scripts/build-encyclopedia.mjs",
+    "check:app": "node --input-type=module --check < app.js && node --input-type=module --check < companion.js && node --check sw.js",
+    "test:references": "node scripts/test-encyclopedia.mjs",
+    "test:companion": "node scripts/test-companion.mjs",
+    "test": "npm run check:app && npm run build:encyclopedia && npm run test:references && npm run test:companion"
+  },
+  "devDependencies": {
+    "gray-matter": "^4.0.3",
+    "happy-dom": "^21.0.4",
+    "marked": "^18.0.1",
+    "minisearch": "^7.2.0"
+  }
+}

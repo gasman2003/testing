@@ -1,7 +1,7 @@
 {
   "name": "EtherLog · Anesthesia Residency Workspace",
   "short_name": "EtherLog",
-  "description": "Offline-first clinical learning log, pace tracker, and bedside toolkit.",
+  "description": "Offline-first clinical learning log, pace tracker, bedside toolkit, and educational reference companion.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

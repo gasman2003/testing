@@ -1,5 +1,5 @@
-/* EtherLog 1.1.1 · static, offline-first residency workspace */
-const APP_VERSION = '1.1.1';
+/* EtherLog 1.2.0 · static, offline-first residency workspace */
+const APP_VERSION = '1.2.0';
 const SCHEMA_VERSION = 2;
 const DB_NAME = 'etherlog-private-workspace';
 const DB_STORE = 'root';
@@ -110,6 +110,7 @@ const ICON_PATHS = {
   milestones: '<path d="M12 3 14.5 8.5 20.5 9.2 16 13.3 17.2 19.2 12 16.2 6.8 19.2 8 13.3 3.5 9.2 9.5 8.5z"/><path d="M19 4v4m-2-2h4"/>',
   academics: '<path d="M3 5.5 12 2l9 3.5-9 3.5z"/><path d="M6 8v6c3 3 9 3 12 0V8m3-2v7"/><path d="M4 19h16"/>',
   toolkit: '<path d="M4 6h16v13H4z"/><path d="M9 6V4h6v2m-7 5h8m-4-3v6"/>',
+  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22z"/><path d="M4 5.5v14A2.5 2.5 0 0 1 6.5 17H20M8 7h8M8 10h8"/>',
   backup: '<path d="M4 4v6h6M20 20v-6h-6"/><path d="M5.5 15a7 7 0 0 0 12 2l2.5-3M18.5 9a7 7 0 0 0-12-2L4 10"/>',
   pd: '<path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6"/><path d="M9 10h.01M15 10h.01"/>',
   theme: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
@@ -328,7 +329,7 @@ function currentRoute() {
   if (params.get('f') === '1' || params.get('feedback') === '1') return 'feedback';
   if (IS_PD_PATH()) return 'pd';
   const hash = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
-  const valid = ['dashboard', 'cases', 'care', 'pace', 'duty', 'milestones', 'academics', 'toolkit', 'backup'];
+  const valid = ['dashboard', 'cases', 'care', 'pace', 'duty', 'milestones', 'academics', 'toolkit', 'backup', 'encyclopedia'];
   return valid.includes(hash) ? hash : 'dashboard';
 }
 function navigate(route) {
@@ -354,13 +355,15 @@ function routeMeta(route) {
     academics: ['Academics & CPD', 'Scholarship & teaching', 'CPD/CME, conferences, presentations, QI/scholarship, and board preparation.'],
     toolkit: ['Bedside toolkit', 'Quick reference', 'Weight-based dose / local-anesthetic calculations and timestamped crisis checklists.'],
     backup: ['Backup & restore', 'Your data, your device', 'Export a portable snapshot, restore or merge, and review your local-data footprint.'],
+    encyclopedia: ['Clinical reference companion', 'Education only · draft library', 'Search the offline-ready reference collection. Draft monographs remain outside resident exports and require current local validation.'],
     pd: ['Program Director dashboard', 'Browser-only cohort review', 'Drop resident snapshots here for an in-memory, zero-server merge and CCC summary.']
   })[route] || ['Residency overview', 'Training cockpit', ''];
 }
 const NAV_ITEMS = [
   ['dashboard', 'Overview', 'home'], ['cases', 'OR & NORA log', 'cases'], ['care', 'Pre-op · Pain · ICU', 'care'],
   ['pace', 'Minimums & pace', 'pace'], ['duty', 'Duty hours', 'duty'], ['milestones', 'Milestones 2.0', 'milestones'],
-  ['academics', 'Academics & CPD', 'academics'], ['toolkit', 'Bedside toolkit', 'toolkit'], ['backup', 'Backup & restore', 'backup']
+  ['academics', 'Academics & CPD', 'academics'], ['toolkit', 'Bedside toolkit', 'toolkit'], ['backup', 'Backup & restore', 'backup'],
+  ['encyclopedia', 'Clinical reference', 'book']
 ];
 function navButton(route, label, glyph, activeRoute, compact = false) {
   const active = activeRoute === route || (route === 'cases' && activeRoute === 'care');
@@ -417,12 +420,13 @@ function renderApp() {
         <button class="${route === 'toolkit' ? 'active' : ''}" type="button" data-route="toolkit">${icon('toolkit', 19)}<span>Toolkit</span></button>
         <button type="button" data-action="more-menu">${icon('more', 19)}<span>More</span></button>
       </nav>
-      ${route === 'pd' ? '' : `<button class="quick-fab" type="button" data-action="quick-log">${icon('plus', 19)}<span>Quick Log</span></button>`}
+      ${route === 'pd' || route === 'encyclopedia' ? '' : `<button class="quick-fab" type="button" data-action="quick-log">${icon('plus', 19)}<span>Quick Log</span></button>`}
       <div class="modal-root" id="modal-root"></div>
       <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
     </div>`;
   if (route === 'cases') applyCaseSearch();
   if (route === 'toolkit') updateDoseCalculator();
+  if (route === 'encyclopedia') void loadEncyclopediaView();
   updateLiveTimer();
 }
 function pageHeader(title, description, actions = '') {
@@ -438,7 +442,25 @@ function renderRoutePage(route) {
   if (route === 'academics') return renderAcademicsPage();
   if (route === 'toolkit') return renderToolkitPage();
   if (route === 'backup') return renderBackupPage();
+  if (route === 'encyclopedia') return renderEncyclopediaPage();
   return renderDashboard();
+}
+function renderEncyclopediaPage() {
+  return `${pageHeader('Clinical reference companion', 'Search and browse educational monographs. Draft references are not clinically validated or a substitute for current local policy.', '')}
+    <div id="encyclopedia-root" class="ency-root"><div class="ency-boot-note">Preparing the offline reference companion…</div></div>`;
+}
+async function loadEncyclopediaView() {
+  const root = document.getElementById('encyclopedia-root');
+  if (!root || !root.isConnected) return;
+  try {
+    const module = await import('./companion.js');
+    if (document.getElementById('encyclopedia-root') !== root) return;
+    await module.mountEncyclopedia(root);
+  } catch (error) {
+    if (document.getElementById('encyclopedia-root') !== root) return;
+    root.textContent = 'The local reference companion could not be opened. Reload EtherLog and try again.';
+    console.error('Clinical reference companion failed to mount:', error);
+  }
 }
 function titleLevel(value) { return String(value || '').replace(/\s/g, ''); }
 function getResidentId() { return state.resident?.residentId || 'Res014'; }

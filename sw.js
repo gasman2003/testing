@@ -1,13 +1,34 @@
-const VERSION = 'etherlog-shell-v1.1.1';
+const VERSION = 'etherlog-shell-v1.2.0';
+const ENCYCLOPEDIA_CHUNKS = [
+  './encyclopedia_ref_store/chunks/preop-optimization.json',
+  './encyclopedia_ref_store/chunks/equipment-physics-monitoring.json',
+  './encyclopedia_ref_store/chunks/pharmacology-comprehensive.json',
+  './encyclopedia_ref_store/chunks/airway-management.json',
+  './encyclopedia_ref_store/chunks/regional-neuraxial.json',
+  './encyclopedia_ref_store/chunks/pocus-perioperative.json',
+  './encyclopedia_ref_store/chunks/general-ortho-uro-ent-ophtho.json',
+  './encyclopedia_ref_store/chunks/obstetric-anesthesia.json',
+  './encyclopedia_ref_store/chunks/pediatric-neonatal.json',
+  './encyclopedia_ref_store/chunks/cardiothoracic-vascular.json',
+  './encyclopedia_ref_store/chunks/neuroanesthesia-trauma-burns.json',
+  './encyclopedia_ref_store/chunks/nora-ambulatory.json',
+  './encyclopedia_ref_store/chunks/sicu-critical-care.json',
+  './encyclopedia_ref_store/chunks/acute-chronic-pain-crisis.json'
+];
 const SHELL = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './companion.js',
   './vendor/qrcode-generator.js',
   './vendor/xlsx.full.min.js',
+  './vendor/minisearch.js',
   './manifest.webmanifest',
   './icons/icon.svg',
+  './encyclopedia_ref_store/manifest.json',
+  './encyclopedia_ref_store/search-index.json',
+  ...ENCYCLOPEDIA_CHUNKS,
   './pd/',
   './pd/index.html'
 ];
