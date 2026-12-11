@@ -78,4 +78,4 @@ The seeded 16-line tracker is based on the 12 core case categories and their fou
 
 ## Version
 
-`1.1.0` · plain static files · no runtime network dependencies. Local report generation uses browser print-to-PDF and a bundled Excel writer; the QR encoder and Excel writer licenses are included under `vendor/`.
+`1.1.1` · plain static files · no runtime network dependencies. Local report generation uses browser print-to-PDF and a bundled Excel writer; the QR encoder and Excel writer licenses are included under `vendor/`.

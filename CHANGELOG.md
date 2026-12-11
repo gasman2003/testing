@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 — 2026-12-10
+
+- Fixed a duplicate top-level `renderQRSVG` declaration that prevented the ES module from parsing and left the app on its startup screen.
+- Bumped the app and service-worker cache versions so existing installations can receive the corrected shell.
+
 ## 1.1.0 — 2026-12-10
 
 - Added an offline-bundled Excel writer and a real multi-sheet Program Director `.xlsx` export.

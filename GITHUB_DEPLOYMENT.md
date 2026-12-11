@@ -1,12 +1,12 @@
-# Deploy EtherLog v1.1.0 to GitHub Pages
+# Deploy EtherLog v1.1.1 to GitHub Pages
 
 This is a **static site**. There is no build command, backend, secrets file, package install, or environment variable to configure.
 
 ## 1. Download and extract the release
 
-Download `EtherLog-v1.1.0.zip` and extract it on your computer. The archive contains a folder named `EtherLog-v1.1.0/`. Open that folder: it should contain `index.html`, `app.js`, `styles.css`, `sw.js`, `manifest.webmanifest`, `.nojekyll`, and the `pd/`, `icons/`, and `vendor/` folders.
+Download `EtherLog-v1.1.1.zip` and extract it on your computer. The archive contains a folder named `EtherLog-v1.1.1/`. Open that folder: it should contain `index.html`, `app.js`, `styles.css`, `sw.js`, `manifest.webmanifest`, `.nojekyll`, and the `pd/`, `icons/`, and `vendor/` folders.
 
-When you upload, upload the **contents** of `EtherLog-v1.1.0/` to the repository root. Do not leave the app one directory too deep (for example, `repo/EtherLog-v1.1.0/index.html`) or GitHub Pages will not find the home page.
+When you upload, upload the **contents** of `EtherLog-v1.1.1/` to the repository root. Do not leave the app one directory too deep (for example, `repo/EtherLog-v1.1.1/index.html`) or GitHub Pages will not find the home page.
 
 ## 2. Create the GitHub repository
 
@@ -21,9 +21,9 @@ When you upload, upload the **contents** of `EtherLog-v1.1.0/` to the repository
 
 1. Install/open GitHub Desktop and sign in.
 2. Choose **File → Add local repository… → Create a repository** (or clone the empty repository you just created).
-3. Set the local repository folder to the extracted `EtherLog-v1.1.0` folder. If creating a repository there, keep the provided files at that folder's root.
+3. Set the local repository folder to the extracted `EtherLog-v1.1.1` folder. If creating a repository there, keep the provided files at that folder's root.
 4. In GitHub Desktop, confirm the changed-file list includes `.nojekyll`, `.gitignore`, `index.html`, `app.js`, `styles.css`, `sw.js`, `manifest.webmanifest`, `pd/`, `icons/`, `vendor/`, `README.md`, `DATA_SCHEMA.md`, `GITHUB_DEPLOYMENT.md`, `CHANGELOG.md`, and `VERSION`.
-5. Enter a summary such as `Deploy EtherLog v1.1.0`, click **Commit to main**, then click **Publish repository**. Select the repository created in step 2 and publish.
+5. Enter a summary such as `Deploy EtherLog v1.1.1`, click **Commit to main**, then click **Publish repository**. Select the repository created in step 2 and publish.
 
 ### Alternative: Git command line
 
@@ -32,7 +32,7 @@ Open a terminal in the extracted project folder. Replace `<username>` and `<repo
 ```bash
 git init
 git add .
-git commit -m "Deploy EtherLog v1.1.0"
+git commit -m "Deploy EtherLog v1.1.1"
 git branch -M main
 git remote add origin https://github.com/<username>/<repo>.git
 git push -u origin main
@@ -67,6 +67,6 @@ GitHub Pages can take a few minutes after the first publish. Use the exact capit
 
 ## 6. Keep a version history
 
-The release version is recorded in `VERSION`, the app footer, `APP_VERSION` in `app.js`, and the service-worker cache key in `sw.js`. For a future release, update those version strings, test the app, commit the changes, and publish a new versioned archive (for example, `EtherLog-v1.1.1.zip`). Increment the service-worker cache key when changing the app shell so devices can detect and install the update. The app displays a **New version available — Tap to update** banner when an updated service worker is waiting.
+The release version is recorded in `VERSION`, the app footer, `APP_VERSION` in `app.js`, and the service-worker cache key in `sw.js`. For a future release, update those version strings, test the app, commit the changes, and publish a new versioned archive (for example, `EtherLog-v1.1.2.zip`). Increment the service-worker cache key when changing the app shell so devices can detect and install the update. The app displays a **New version available — Tap to update** banner when an updated service worker is waiting.
 
 `.gitignore` excludes common EtherLog export names and `exports/` / `backups/`, but it is not a security boundary. Always check `git status` before committing. Backups, reports, and CCC exports contain sensitive educational data and should stay in approved private storage—not in the Pages repository.

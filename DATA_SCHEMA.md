@@ -5,7 +5,7 @@ The app exports one JSON snapshot with this high-level shape:
 ```json
 {
   "schemaVersion": 2,
-  "appVersion": "1.1.0",
+  "appVersion": "1.1.1",
   "exportedAt": "ISO-8601 timestamp",
   "lastSnapshotAt": "ISO-8601 timestamp",
   "resident": {

@@ -1,4 +1,4 @@
-const VERSION = 'etherlog-shell-v1.1.0';
+const VERSION = 'etherlog-shell-v1.1.1';
 const SHELL = [
   './',
   './index.html',

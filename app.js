@@ -1,5 +1,5 @@
-/* EtherLog 1.1.0 · static, offline-first residency workspace */
-const APP_VERSION = '1.1.0';
+/* EtherLog 1.1.1 · static, offline-first residency workspace */
+const APP_VERSION = '1.1.1';
 const SCHEMA_VERSION = 2;
 const DB_NAME = 'etherlog-private-workspace';
 const DB_STORE = 'root';
@@ -1909,14 +1909,6 @@ function exportPDCohortPDF() {
   if(!pdStore.residents.length){toast('Load or drop a cohort first.',true);return;}
   const filename=pdReportFilename('Cohort','pdf');
   showLocalReportPreview(filename,buildPDPrintReport());
-}
-
-function renderQRSVG(text) {
-  if (typeof window.qrcode !== 'function') throw new Error('Local QR encoder did not load.');
-  const qr = window.qrcode(0, 'M');
-  qr.addData(text, 'Byte');
-  qr.make();
-  return qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true, alt: { text: 'Consultant micro-evaluation link QR code' } });
 }
 
 function renderQRSVG(text) {
